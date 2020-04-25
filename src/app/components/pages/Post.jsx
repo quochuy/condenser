@@ -1,7 +1,6 @@
 import React from 'react';
 import PropTypes from 'prop-types';
 import { connect } from 'react-redux';
-import { Set } from 'immutable';
 import tt from 'counterpart';
 import { SIGNUP_URL } from 'shared/constants';
 import Comment from 'app/components/cards/Comment';
