@@ -12,6 +12,7 @@ import DropdownMenu from 'app/components/elements/DropdownMenu';
 import { serverApiRecordEvent } from 'app/utils/ServerApiClient';
 import GptAd from 'app/components/elements/GptAd';
 import { isLoggedIn } from 'app/utils/UserUtil';
+import LoadingIndicator from 'app/components/elements/LoadingIndicator';
 
 function isEmptyPost(post) {
     // check if the post doesn't exist
@@ -29,6 +30,7 @@ class Post extends React.Component {
         content: PropTypes.object.isRequired,
         dis: PropTypes.object,
         sortOrder: PropTypes.string,
+        loading: PropTypes.bool,
     };
     constructor() {
         super();
@@ -58,10 +60,16 @@ class Post extends React.Component {
 
     render() {
         const { showSignUp } = this;
-        const { content, sortOrder, post, dis } = this.props;
+        const { content, sortOrder, post, dis, loading } = this.props;
         const { showNegativeComments, commentHidden, showAnyway } = this.state;
 
-        if (isEmptyPost(dis)) {
+        if (loading) {
+            return (
+                <center>
+                    <LoadingIndicator type="circle" />
+                </center>
+            );
+        } else if (isEmptyPost(dis)) {
             return <NotFoundMessage />;
         }
 
@@ -258,5 +266,6 @@ export default connect((state, ownProps) => {
         dis,
         sortOrder: currLocation.query.sort || 'trending',
         gptEnabled: state.app.getIn(['googleAds', 'gptEnabled']),
+        loading: state.app.get('loading'),
     };
 })(Post);
