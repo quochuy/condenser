@@ -123,6 +123,9 @@ class Voting extends React.Component {
                 },
                 () => {
                     this.setState({ myVoteWeight: weight });
+                },
+                () => {
+                    this.setState({ myVoteWeight: 0 });
                 }
             );
         };
@@ -587,7 +590,7 @@ export default connect(
 
     // mapDispatchToProps
     dispatch => ({
-        vote: (weight, { author, permlink, username, myVote, isFlag, rshares }, callback) => {
+        vote: (weight, { author, permlink, username, myVote, isFlag, rshares }, callback, failCallback) => {
             const confirm = () => {
                 // new vote
                 if (myVote == null) return null;
@@ -624,6 +627,9 @@ export default connect(
                     confirm,
                     errorCallback: errorKey => {
                         console.log('Transaction Error:' + errorKey);
+                        if (typeof failCallback === 'function') {
+                            failCallback();
+                        }
                     },
                 })
             );
