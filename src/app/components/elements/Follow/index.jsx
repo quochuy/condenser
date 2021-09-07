@@ -1,8 +1,8 @@
-import React from 'react';
+import React, { PureComponent } from 'react';
 import PropTypes from 'prop-types';
 import { connect } from 'react-redux';
 import LoadingIndicator from 'app/components/elements/LoadingIndicator';
-import shouldComponentUpdate from 'app/utils/shouldComponentUpdate';
+// import shouldComponentUpdate from 'app/utils/shouldComponentUpdate';
 import * as transactionActions from 'app/redux/TransactionReducer';
 import * as userActions from 'app/redux/UserReducer';
 import { Set, Map } from 'immutable';
@@ -10,7 +10,7 @@ import tt from 'counterpart';
 
 const { string, bool, any } = PropTypes;
 
-export default class Follow extends React.Component {
+export default class Follow extends PureComponent {
     static propTypes = {
         following: string,
         follower: string, // OPTIONAL default to current user
@@ -32,7 +32,7 @@ export default class Follow extends React.Component {
         this.state = {};
         this.initEvents(props);
         this.followLoggedOut = this.followLoggedOut.bind(this);
-        this.shouldComponentUpdate = shouldComponentUpdate(this, 'Follow');
+        // this.shouldComponentUpdate = shouldComponentUpdate(this, 'Follow');
     }
 
     componentWillUpdate(nextProps) {
@@ -94,10 +94,7 @@ export default class Follow extends React.Component {
         if (!follower || !following)
             return (
                 <span>
-                    <label
-                        className="button slim hollow secondary"
-                        onClick={this.followLoggedOut}
-                    >
+                    <label className="button slim hollow secondary" onClick={this.followLoggedOut}>
                         {tt('g.follow')}
                     </label>
                 </span>
@@ -161,10 +158,7 @@ module.exports = connect(
         }
 
         const { following } = ownProps;
-        const f = state.global.getIn(
-            ['follow', 'getFollowingAsync', follower],
-            emptyMap
-        );
+        const f = state.global.getIn(['follow', 'getFollowingAsync', follower], emptyMap);
 
         // the line below was commented out by val - I think it's broken so sometimes the loading indicator is shown forever
         // const loading = f.get('blog_loading', false) || f.get('ignore_loading', false)
@@ -172,9 +166,7 @@ module.exports = connect(
 
         const followingWhat = f.get('blog_result', emptySet).contains(following)
             ? 'blog'
-            : f.get('ignore_result', emptySet).contains(following)
-              ? 'ignore'
-              : null;
+            : f.get('ignore_result', emptySet).contains(following) ? 'ignore' : null;
 
         return {
             follower,

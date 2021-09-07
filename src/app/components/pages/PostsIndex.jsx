@@ -1,12 +1,12 @@
 /* eslint react/prop-types: 0 */
-import React from 'react';
+import React, { PureComponent } from 'react';
 import PropTypes from 'prop-types';
 import { connect } from 'react-redux';
 import { Link } from 'react-router';
 import tt from 'counterpart';
 import { List } from 'immutable';
 import { actions as fetchDataSagaActions } from 'app/redux/FetchDataSaga';
-import shouldComponentUpdate from 'app/utils/shouldComponentUpdate';
+// import shouldComponentUpdate from 'app/utils/shouldComponentUpdate';
 import PostsList from 'app/components/cards/PostsList';
 import { isFetchingOrRecentlyUpdated } from 'app/utils/StateFunctions';
 import Callout from 'app/components/elements/Callout';
@@ -43,7 +43,7 @@ const noCommunitiesText = (
     </div>
 );
 
-class PostsIndex extends React.Component {
+class PostsIndex extends PureComponent {
     static propTypes = {
         posts: PropTypes.object,
         status: PropTypes.object,
@@ -59,7 +59,7 @@ class PostsIndex extends React.Component {
         super();
         this.state = {};
         this.loadMore = this.loadMore.bind(this);
-        this.shouldComponentUpdate = shouldComponentUpdate(this, 'PostsIndex');
+        // this.shouldComponentUpdate = shouldComponentUpdate(this, 'PostsIndex');
     }
 
     componentWillMount() {
@@ -68,11 +68,7 @@ class PostsIndex extends React.Component {
     }
 
     componentDidUpdate(prevProps) {
-        if (
-            window.innerHeight &&
-            window.innerHeight > 3000 &&
-            prevProps.posts !== this.props.posts
-        ) {
+        if (window.innerHeight && window.innerHeight > 3000 && prevProps.posts !== this.props.posts) {
             this.refs.list.fetchIfNeeded();
         }
     }
@@ -108,9 +104,7 @@ class PostsIndex extends React.Component {
             username,
         } = this.props;
 
-        const status = this.props.status
-            ? this.props.status.getIn([category || '', order])
-            : null;
+        const status = this.props.status ? this.props.status.getIn([category || '', order]) : null;
         let fetching = (status && status.fetching) || this.props.loading;
 
         let emptyText = '';
@@ -128,9 +122,7 @@ class PostsIndex extends React.Component {
                 : category ? ' #' + category : '';
 
             if (order == 'payout')
-                emptyText = `No pending ${
-                    cat
-                } posts found. This view only shows posts within 12 - 36 hours of payout.`;
+                emptyText = `No pending ${cat} posts found. This view only shows posts within 12 - 36 hours of payout.`;
             else if (order == 'created') emptyText = `No posts in ${cat} yet!`;
             else emptyText = `No ${order} ${cat} posts found.`;
         } else {
@@ -140,8 +132,7 @@ class PostsIndex extends React.Component {
         // page title
         let page_title = tt('g.all_tags');
         if (order === 'feed') {
-            if (account_name === this.props.username)
-                page_title = 'My friends' || tt('posts_index.my_feed');
+            if (account_name === this.props.username) page_title = 'My friends' || tt('posts_index.my_feed');
             else
                 //page_title = tt('posts_index.accountnames_feed', {
                 //    account_name,
@@ -179,16 +170,10 @@ class PostsIndex extends React.Component {
         }
 
         return (
-            <PostsIndexLayout
-                category={category}
-                enableAds={enableAds}
-                blogmode={this.props.blogmode}
-            >
+            <PostsIndexLayout category={category} enableAds={enableAds} blogmode={this.props.blogmode}>
                 <div className="articles__header row">
                     <div className="small-8 medium-7 large-8 column">
-                        <h1 className="articles__h1 show-for-mq-large articles__h1--no-wrap">
-                            {page_title}
-                        </h1>
+                        <h1 className="articles__h1 show-for-mq-large articles__h1--no-wrap">{page_title}</h1>
                         <div className="show-for-mq-large">
                             {community && (
                                 <div
@@ -227,11 +212,7 @@ class PostsIndex extends React.Component {
                     {order != 'feed' &&
                         !(category === 'my' && !posts.size) && (
                             <div className="small-4 medium-5 large-4 column articles__header-select">
-                                <SortOrder
-                                    sortOrder={order}
-                                    topic={category}
-                                    horizontal={false}
-                                />
+                                <SortOrder sortOrder={order} topic={category} horizontal={false} />
                             </div>
                         )}
                     {/*
@@ -254,26 +235,16 @@ module.exports = {
             // route can be e.g. trending/food (order/category);
             //   or, @username/feed (category/order). Branch on presence of `@`.
             const route = ownProps.routeParams;
-            const account_name =
-                route.order && route.order[0] == '@'
-                    ? route.order.slice(1).toLowerCase()
-                    : null;
-            const category = account_name
-                ? route.order
-                : route.category ? route.category.toLowerCase() : null;
-            const order = account_name
-                ? route.category
-                : route.order || 'trending';
+            const account_name = route.order && route.order[0] == '@' ? route.order.slice(1).toLowerCase() : null;
+            const category = account_name ? route.order : route.category ? route.category.toLowerCase() : null;
+            const order = account_name ? route.category : route.order || 'trending';
 
             const hive = ifHive(category);
             const community = state.global.getIn(['community', hive], null);
 
             const enableAds =
                 ownProps.gptEnabled &&
-                !GptUtils.HasBannedTags(
-                    [category],
-                    state.app.getIn(['googleAds', 'gptBannedTags'])
-                );
+                !GptUtils.HasBannedTags([category], state.app.getIn(['googleAds', 'gptBannedTags']));
 
             const key = ['discussion_idx', category || '', order];
             let posts = state.global.getIn(key, List());
@@ -285,9 +256,7 @@ module.exports = {
             if (pending && !posts.includes(pending)) {
                 posts = posts.unshift(pending);
             }
-            const username =
-                state.user.getIn(['current', 'username']) ||
-                state.offchain.get('account');
+            const username = state.user.getIn(['current', 'username']) || state.offchain.get('account');
 
             return {
                 subscriptions: state.global.getIn(['subscriptions', username]),
@@ -307,10 +276,8 @@ module.exports = {
             };
         },
         dispatch => ({
-            getSubscriptions: account =>
-                dispatch(fetchDataSagaActions.getSubscriptions(account)),
-            requestData: args =>
-                dispatch(fetchDataSagaActions.requestData(args)),
+            getSubscriptions: account => dispatch(fetchDataSagaActions.getSubscriptions(account)),
+            requestData: args => dispatch(fetchDataSagaActions.requestData(args)),
         })
     )(PostsIndex),
 };

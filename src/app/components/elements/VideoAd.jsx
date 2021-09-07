@@ -1,5 +1,6 @@
-import React, { Component, PropTypes } from 'react';
+import React, { Component } from 'react';
 import { connect } from 'react-redux';
+import PropTypes from 'prop-types';
 
 class VideoAd extends Component {
     constructor(props) {
@@ -38,9 +39,7 @@ VideoAd.defaultProps = {};
 
 export default connect(
     (state, props) => {
-        const enabled =
-            !!state.app.getIn(['googleAds', 'videoAdsEnabled']) &&
-            !!process.env.BROWSER;
+        const enabled = !!state.app.getIn(['googleAds', 'videoAdsEnabled']) && !!process.env.BROWSER;
 
         return {
             enabled,

@@ -1,4 +1,5 @@
-import React, { Component, PropTypes } from 'react';
+import React, { Component } from 'react';
+import PropTypes from 'prop-types';
 import { connect } from 'react-redux';
 
 class GptAd extends Component {
@@ -52,13 +53,7 @@ class GptAd extends Component {
             return <div id="disabled_ad" style={{ display: 'none' }} />;
         }
 
-        return (
-            <div
-                className="gpt-ad"
-                style={{ width: '100%' }}
-                id={this.unique_slot_id}
-            />
-        );
+        return <div className="gpt-ad" style={{ width: '100%' }} id={this.unique_slot_id} />;
     }
 }
 
@@ -78,16 +73,11 @@ GptAd.defaultProps = {
 
 export default connect(
     (state, props) => {
-        const enabled =
-            !!state.app.getIn(['googleAds', 'gptEnabled']) &&
-            !!process.env.BROWSER;
+        const enabled = !!state.app.getIn(['googleAds', 'gptEnabled']) && !!process.env.BROWSER;
         const postCategory = state.global.get('postCategory');
         const basicSlots = state.app.getIn(['googleAds', `gptBasicSlots`]);
         const biddingSlots = state.app.getIn(['googleAds', `gptBiddingSlots`]);
-        const categorySlots = state.app.getIn([
-            'googleAds',
-            `gptCategorySlots`,
-        ]);
+        const categorySlots = state.app.getIn(['googleAds', `gptCategorySlots`]);
         const bannedTags = state.app.getIn(['googleAds', 'gptBannedTags']);
         const bannedTagsJS = bannedTags ? bannedTags.toJS() : [];
 

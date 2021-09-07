@@ -1,14 +1,14 @@
-import React from 'react';
+import React, { PureComponent } from 'react';
 import PropTypes from 'prop-types';
 import { connect } from 'react-redux';
-import shouldComponentUpdate from 'app/utils/shouldComponentUpdate';
+// import shouldComponentUpdate from 'app/utils/shouldComponentUpdate';
 import { cleanReduxInput } from 'app/utils/ReduxForms';
 import tt from 'counterpart';
 import { List } from 'immutable';
 
 const MAX_TAGS = 8;
 
-class TagInput extends React.Component {
+class TagInput extends PureComponent {
     static propTypes = {
         // HTML props
         id: PropTypes.string, // DOM id for active component (focusing, etc...)
@@ -26,7 +26,7 @@ class TagInput extends React.Component {
     };
     constructor() {
         super();
-        this.shouldComponentUpdate = shouldComponentUpdate(this, 'TagInput');
+        // this.shouldComponentUpdate = shouldComponentUpdate(this, 'TagInput');
     }
 
     render() {
@@ -36,8 +36,7 @@ class TagInput extends React.Component {
 
         const tags = inputSanitized.value.split(' ');
         const hidden = [];
-        if (tags && tags[0].substring(0, 5) == 'hive-')
-            hidden.push(tags.shift());
+        if (tags && tags[0].substring(0, 5) == 'hive-') hidden.push(tags.shift());
         const value = tags.join(' ');
 
         const input = (
@@ -68,8 +67,7 @@ class TagInput extends React.Component {
     }
 }
 export function validateTagInput(value, required = true) {
-    if (!value || value.trim() === '')
-        return required ? tt('g.required') : null;
+    if (!value || value.trim() === '') return required ? tt('g.required') : null;
     const cats = value
         .trim()
         .replace(/#/g, '')
@@ -94,19 +92,11 @@ export function validateTagInput(value, required = true) {
                       : cats.find(c => !/^[a-z-#]/.test(c))
                         ? tt('category_selector_jsx.must_start_with_a_letter')
                         : cats.find(c => !/[a-z0-9]$/.test(c))
-                          ? tt(
-                                'category_selector_jsx.must_end_with_a_letter_or_number'
-                            )
-                          : cats.filter(c => c.substring(0, 5) === 'hive-')
-                                .length > 1
-                            ? tt(
-                                  'category_selector_jsx.must_not_include_hivemind_community_owner',
-                                  {
-                                      hive: cats.filter(
-                                          c => c.substring(0, 5) === 'hive-'
-                                      )[0],
-                                  }
-                              )
+                          ? tt('category_selector_jsx.must_end_with_a_letter_or_number')
+                          : cats.filter(c => c.substring(0, 5) === 'hive-').length > 1
+                            ? tt('category_selector_jsx.must_not_include_hivemind_community_owner', {
+                                  hive: cats.filter(c => c.substring(0, 5) === 'hive-')[0],
+                              })
                             : null
     );
 }

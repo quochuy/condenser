@@ -1,4 +1,4 @@
-import PureRenderMixin from 'react-addons-pure-render-mixin';
+import React from 'react';
 import { Iterable } from 'immutable';
 
 /**
@@ -6,22 +6,15 @@ import { Iterable } from 'immutable';
     This allows debugging that will show which properties changed.
 */
 export default function(instance, name) {
-    const mixin = PureRenderMixin.shouldComponentUpdate.bind(instance);
-    if (
-        process.env.BROWSER &&
-        window.steemDebug_shouldComponentUpdate === undefined
-    ) {
+    const mixin = React.PureComponent.shouldComponentUpdate.bind(instance);
+    if (process.env.BROWSER && window.steemDebug_shouldComponentUpdate === undefined) {
         window.steemDebug_shouldComponentUpdate = false; // console command line completion
     }
     return (nextProps, nextState) => {
         const upd = mixin(nextProps, nextState);
         // Usage: steemDebug_shouldComponentUpdate = true
         // Or: steemDebug_shouldComponentUpdate = /Comment/
-        if (
-            upd &&
-            process.env.BROWSER &&
-            window.steemDebug_shouldComponentUpdate
-        ) {
+        if (upd && process.env.BROWSER && window.steemDebug_shouldComponentUpdate) {
             const filter = window.steemDebug_shouldComponentUpdate;
             if (filter.test) {
                 if (!filter.test(name)) return upd;

@@ -1,9 +1,4 @@
-import {
-    PrivateKey,
-    PublicKey,
-    Aes,
-    key_utils,
-} from '@hiveio/hive-js/lib/auth/ecc';
+import { PrivateKey, PublicKey, Aes, key_utils } from '@hiveio/hive-js/lib/auth/ecc';
 
 // import secureRandom from 'secure-random'
 // import links from 'app/utils/Links'
@@ -17,21 +12,21 @@ module.exports = {
 
     // Run once to start, then again to stop and print a report
     // https://facebook.github.io/react/docs/perf.html
-    perf: () => {
-        const Perf = require('react-addons-perf');
-        if (perfStarted) {
-            Perf.stop();
-            const lm = Perf.getLastMeasurements();
-            Perf.printInclusive(lm);
-            Perf.printExclusive(lm);
-            Perf.printWasted(lm);
-            perfStarted = false;
-        } else {
-            Perf.start();
-            perfStarted = true;
-        }
-        return Perf;
-    },
+    // perf: () => {
+    //     const Perf = require('react-addons-perf');
+    //     if (perfStarted) {
+    //         Perf.stop();
+    //         const lm = Perf.getLastMeasurements();
+    //         Perf.printInclusive(lm);
+    //         Perf.printExclusive(lm);
+    //         Perf.printWasted(lm);
+    //         perfStarted = false;
+    //     } else {
+    //         Perf.start();
+    //         perfStarted = true;
+    //     }
+    //     return Perf;
+    // },
 
     resolve: (object, atty = '_') => {
         if (!object.then) {

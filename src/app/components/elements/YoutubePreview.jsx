@@ -1,7 +1,7 @@
 /* eslint react/prop-types: 0 */
 import React from 'react';
 import PropTypes from 'prop-types';
-import shouldComponentUpdate from 'app/utils/shouldComponentUpdate';
+// import shouldComponentUpdate from 'app/utils/shouldComponentUpdate';
 
 const { string, number } = PropTypes;
 
@@ -27,7 +27,7 @@ export default class YoutubePreview extends React.Component {
         this.state = {};
     }
 
-    shouldComponentUpdate = shouldComponentUpdate(this, 'YoutubePreview');
+    // shouldComponentUpdate = shouldComponentUpdate(this, 'YoutubePreview');
 
     onPlay = () => {
         this.setState({ play: true });
@@ -41,12 +41,7 @@ export default class YoutubePreview extends React.Component {
             // mqdefault.jpg (medium quality version, 320px × 180px)
             // hqdefault.jpg (high quality version, 480px × 360px
             // sddefault.jpg (standard definition version, 640px × 480px)
-            const thumbnail =
-                width <= 320
-                    ? 'mqdefault.jpg'
-                    : width <= 480
-                    ? 'hqdefault.jpg'
-                    : '0.jpg';
+            const thumbnail = width <= 320 ? 'mqdefault.jpg' : width <= 480 ? 'hqdefault.jpg' : '0.jpg';
             const previewLink = `https://img.youtube.com/vi/${youTubeId}/${thumbnail}`;
 
             return (
@@ -64,7 +59,9 @@ export default class YoutubePreview extends React.Component {
                 </div>
             );
         }
-        const autoPlaySrc = `https://www.youtube.com/embed/${youTubeId}?autoplay=1&autohide=1&${dataParams}&start=${startTime}`;
+        const autoPlaySrc = `https://www.youtube.com/embed/${youTubeId}?autoplay=1&autohide=1&${dataParams}&start=${
+            startTime
+        }`;
 
         return (
             <div className="videoWrapper">
