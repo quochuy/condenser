@@ -177,7 +177,12 @@
   }
 
   .Comment__footer__controls {
-    a {margin: 0 0.2rem;}
+    @include themify($themes) {
+      border-right: themed('borderLight');
+    }
+    a {
+        margin: 0 0.3rem
+    ;}
   }
 }
 

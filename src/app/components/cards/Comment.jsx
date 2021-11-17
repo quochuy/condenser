@@ -1,6 +1,7 @@
 import React, { PureComponent } from 'react';
 import PropTypes from 'prop-types';
 import { Map } from 'immutable';
+import LanguageDetect from 'languagedetect';
 import Author from 'app/components/elements/Author';
 import ReplyEditor from 'app/components/elements/ReplyEditor';
 import MuteButton from 'app/components/elements/MuteButton';
@@ -15,12 +16,15 @@ import TimeAgoWrapper from 'app/components/elements/TimeAgoWrapper';
 import Userpic from 'app/components/elements/Userpic';
 import * as transactionActions from 'app/redux/TransactionReducer';
 import tt from 'counterpart';
+import _ from 'lodash';
 import { Long } from 'bytebuffer';
 import ImageUserBlockList from 'app/utils/ImageUserBlockList';
 import { allowDelete } from 'app/utils/StateFunctions';
 import { Role } from 'app/utils/Community';
 import Icon from 'app/components/elements/Icon';
 import ContentEditedWrapper from '../elements/ContentEditedWrapper';
+
+const lngDetector = new LanguageDetect();
 
 export function sortComments(cont, comments, sort_order) {
     const rshares = (post) => Long.fromString(String(post.get('net_rshares')));
@@ -77,7 +81,11 @@ class CommentImpl extends PureComponent {
 
     constructor() {
         super();
-        this.state = { collapsed: false, hide_body: false, highlight: false };
+        this.state = {
+            collapsed: false,
+            hide_body: false,
+            highlight: false,
+        };
         this.revealBody = this.revealBody.bind(this);
         //this.shouldComponentUpdate = shouldComponentUpdate(this, 'Comment');
         this.onShowReply = () => {
@@ -176,8 +184,8 @@ class CommentImpl extends PureComponent {
 
     render() {
         const {
- cont, post, postref, viewer_role
-} = this.props;
+            cont, post, postref, viewer_role,
+        } = this.props;
 
         // Don't server-side render the comment if it has a certain number of newlines
         if (!post || (global.process !== undefined && (post.get('body').match(/\r?\n/g) || '').length > 25)) {
@@ -196,7 +204,7 @@ class CommentImpl extends PureComponent {
         } = this.props;
 
         const {
-            PostReplyEditor, PostEditEditor, showReply, showEdit, hide, hide_body
+            PostReplyEditor, PostEditEditor, showReply, showEdit, hide, hide_body,
         } = this.state;
 
         if (!showNegativeComments && (hide || ignored)) return null;
@@ -213,6 +221,10 @@ class CommentImpl extends PureComponent {
         const canReply = allowReply && comment.depth < 255;
         const canMute = username && Role.atLeast(viewer_role, 'mod');
         const canFlag = username && community && Role.atLeast(viewer_role, 'guest');
+
+        lngDetector.setLanguageType('iso2');
+        const commentLanguages = lngDetector.detect(comment.body, 1);
+        const commentLanguage = _.get(commentLanguages, '[0][0]', 'en');
 
         let body = null;
         let controls = null;
@@ -239,6 +251,17 @@ class CommentImpl extends PureComponent {
                         {' '}
                         {canDelete && <a role="button" tabIndex={0} onClick={onDeletePost}>{tt('g.delete')}</a>}
                     </span>
+                    {process.env.BROWSER && commentLanguage !== navigator.language && (
+                        <span className="Comment__footer__controls">
+                            <a
+                                href={`https://translate.google.com/?sl=auto&tl=${navigator.language}&text=${comment.body}&op=translate`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                            >
+                                Open in Google Translate
+                            </a>
+                        </span>
+                    )}
                 </div>
             );
         }
@@ -362,7 +385,9 @@ class CommentImpl extends PureComponent {
                                 </span>
                             )}
                     </div>
-                    <div className="Comment__body entry-content">{showEdit ? renderedEditor : body}</div>
+                    <div className="Comment__body entry-content">
+                        {showEdit ? renderedEditor : body}
+                    </div>
                     <div className="Comment__footer">{controls}</div>
                 </div>
                 <div className="Comment__replies hfeed comment-editor">
