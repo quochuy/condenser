@@ -1,6 +1,7 @@
 import React from 'react';
 import PropTypes from 'prop-types';
 import { Link } from 'react-router';
+import classnames from 'classnames';
 import TimeAgoWrapper from 'app/components/elements/TimeAgoWrapper';
 import Icon from 'app/components/elements/Icon';
 import { connect } from 'react-redux';
@@ -28,13 +29,22 @@ import LoadingIndicator from 'app/components/elements/LoadingIndicator';
 import { allowDelete } from 'app/utils/StateFunctions';
 import { Role } from 'app/utils/Community';
 import UserNames from 'app/components/elements/UserNames';
+import {List} from "immutable";
 import ContentEditedWrapper from '../elements/ContentEditedWrapper';
+import { isUrlWhitelisted } from "../../utils/Phishing";
 
 function TimeAuthorCategory({ post }) {
     return (
         <span className="PostFull__time_author_category vcard">
             <Icon name="clock" className="space-right" />
-            <TimeAgoWrapper date={post.get('created')} /> {tt('g.in')} <Tag post={post} /> {tt('g.by')}{' '}
+            <TimeAgoWrapper date={post.get('created')} />
+            {' '}
+            {tt('g.in')}
+            {' '}
+            <Tag post={post} />
+            {' '}
+            {tt('g.by')}
+            {' '}
             <Author post={post} showAffiliation />
         </span>
     );
@@ -59,13 +69,22 @@ function TimeAuthorCategoryLarge({ post }) {
             <Userpic account={author} />
             <div className="right-side">
                 <Author post={post} showAffiliation resolveCrossPost />
-                {tt('g.in')} <Tag post={post} />
+                {tt('g.in')}
+                {' '}
+                <Tag post={post} />
                 {' • '}
-                <TimeAgoWrapper date={created} /> <ContentEditedWrapper createDate={created} updateDate={updated} />
-                {authoredBy &&
-                    authoredBy !== author && (
+                <TimeAgoWrapper date={created} />
+                {' '}
+                <ContentEditedWrapper createDate={created} updateDate={updated} />
+                {authoredBy
+                    && authoredBy !== author && (
                         <div className="PostFull__authored_by">
-                            {tt('postfull_jsx.authored_by')} <a href={`/@${authoredBy}`}>@{authoredBy}</a>
+                            {tt('postfull_jsx.authored_by')}
+                            {' '}
+                            <a href={`/@${authoredBy}`}>
+                                @
+                                {authoredBy}
+                            </a>
                         </div>
                     )}
             </div>
@@ -86,6 +105,7 @@ class PostFull extends React.Component {
         showPromotePost: PropTypes.func.isRequired,
         showExplorePost: PropTypes.func.isRequired,
         togglePinnedPost: PropTypes.func.isRequired,
+        muteList: PropTypes.object,
     };
 
     constructor(props) {
@@ -97,18 +117,26 @@ class PostFull extends React.Component {
         this.linkedInShare = this.linkedInShare.bind(this);
         this.showExplorePost = this.showExplorePost.bind(this);
 
+        this.state = { showMutedList: false };
+
         this.onShowReply = () => {
-            const { state: { showReply, formId } } = this;
+            const {
+                state: { showReply, formId },
+            } = this;
             this.setState({ showReply: !showReply, showEdit: false });
             saveOnShow(formId, !showReply ? 'reply' : null);
         };
         this.onShowEdit = () => {
-            const { state: { showEdit, formId } } = this;
+            const {
+                state: { showEdit, formId },
+            } = this;
             this.setState({ showEdit: !showEdit, showReply: false });
             saveOnShow(formId, !showEdit ? 'edit' : null);
         };
         this.onDeletePost = () => {
-            const { props: { deletePost, post } } = this;
+            const {
+                props: { deletePost, post },
+            } = this;
             deletePost(post.get('author'), post.get('permlink'));
         };
     }
@@ -151,7 +179,9 @@ class PostFull extends React.Component {
         e.preventDefault();
         const winWidth = 640;
         const winHeight = 320;
+        // eslint-disable-next-line no-restricted-globals
         const winTop = screen.height / 2 - winWidth / 2;
+        // eslint-disable-next-line no-restricted-globals
         const winLeft = screen.width / 2 - winHeight / 2;
         const s = this.share_params;
         const q = 'text=' + encodeURIComponent(s.title) + '&url=' + encodeURIComponent(s.url);
@@ -175,17 +205,29 @@ class PostFull extends React.Component {
         e.preventDefault();
         const winWidth = 720;
         const winHeight = 480;
+        // eslint-disable-next-line no-restricted-globals
         const winTop = screen.height / 2 - winWidth / 2;
+        // eslint-disable-next-line no-restricted-globals
         const winLeft = screen.width / 2 - winHeight / 2;
         const s = this.share_params;
-        const q =
-            'title=' + encodeURIComponent(s.title) + '&url=' + encodeURIComponent(s.url) + '&source=Steemit&mini=true';
+        const q = 'title=' + encodeURIComponent(s.title) + '&url=' + encodeURIComponent(s.url) + '&source=Steemit&mini=true';
         window.open(
             'https://www.linkedin.com/shareArticle?' + q,
             'Share',
             'top=' + winTop + ',left=' + winLeft + ',toolbar=0,status=0,width=' + winWidth + ',height=' + winHeight
         );
     }
+
+    postClickHandler = (e) => {
+        if (e.target.classList.contains('external_link')) {
+            const url = e.target.href;
+
+            if (!isUrlWhitelisted(url)) {
+                e.preventDefault();
+                this.props.showExternalLinkWarning(url);
+            }
+        }
+    };
 
     showPromotePost = () => {
         const { post } = this.props;
@@ -201,8 +243,10 @@ class PostFull extends React.Component {
         this.props.showExplorePost(permlink, title);
     };
 
-    onTogglePin = isPinned => {
-        const { community, username, post, postref } = this.props;
+    onTogglePin = (isPinned) => {
+        const {
+            community, username, post, postref
+        } = this.props;
         if (!community || !username) console.error('pin fail', this.props);
 
         const key = ['content', postref, 'stats', 'is_pinned'];
@@ -215,8 +259,13 @@ class PostFull extends React.Component {
 
     render() {
         const {
-            props: { username, post, community, viewer_role },
-            state: { PostFullReplyEditor, PostFullEditEditor, formId, showReply, showEdit },
+            props: {
+                username, post, community, viewer_role, muteList
+            },
+            state: {
+                PostFullReplyEditor, PostFullEditEditor, formId, showReply, showEdit,
+                showMutedList,
+            },
             onShowReply,
             onShowEdit,
             onDeletePost,
@@ -245,9 +294,16 @@ class PostFull extends React.Component {
                         <span className="articles__crosspost-icon">
                             <Icon name="cross-post" />
                         </span>
-                        <UserNames names={[author]} /> {tt('postsummary_jsx.crossposted')}{' '}
-                        <Link to={`/${crossPostCategory}/@${crossPostAuthor}/${crossPostPermlink}`}>this post</Link>{' '}
-                        {tt('g.in')} <Link to={`/created/${community}`}>{community_title}</Link>{' '}
+                        <UserNames names={[author]} />
+                        {' '}
+                        {tt('postsummary_jsx.crossposted')}
+                        {' '}
+                        <Link to={`/${crossPostCategory}/@${crossPostAuthor}/${crossPostPermlink}`}>this post</Link>
+                        {' '}
+                        {tt('g.in')}
+                        {' '}
+                        <Link to={`/created/${community}`}>{community_title}</Link>
+                        {' '}
                         <TimeAgoWrapper date={post.get('created')} />
                     </p>
                     <hr />
@@ -273,7 +329,7 @@ class PostFull extends React.Component {
         const bShowLoading = false;
 
         // hide images if user is on blacklist
-        const hideImages = ImageUserBlockList.includes(author);
+        const authorIsBlocked = ImageUserBlockList.includes(author);
 
         const replyParams = {
             author,
@@ -363,12 +419,29 @@ class PostFull extends React.Component {
             </div>
         );
 
+        const allowReply = Role.canComment(community, viewer_role);
+        const canReblog = !isReply;
+        const canPromote = false && !post.get('is_paidout') && !isReply;
+        const canPin = post.get('depth') == 0 && Role.atLeast(viewer_role, 'mod');
+        const canMute = username && Role.atLeast(viewer_role, 'mod');
+        const canFlag = username && community && Role.atLeast(viewer_role, 'guest');
+        const canReply = allowReply && post.get('depth') < 255;
+        const canEdit = username === author && !showEdit;
+        const canDelete = username === author && allowDelete(post);
+        const isGray = post.getIn(['stats', 'gray']);
+        const isMuted = muteList.has(post.get('author')) && !showMutedList;
+
+        const isPinned = post.getIn(['stats', 'is_pinned'], false);
+
         if (isReply) {
             const rooturl = post.get('url');
             const prnturl = `/${category}/@${parent_author}/${parent_permlink}`;
             post_header = (
                 <div className="callout">
-                    <div>{tt('postfull_jsx.you_are_viewing_a_single_comments_thread_from')}:</div>
+                    <div>
+                        {tt('postfull_jsx.you_are_viewing_a_single_comments_thread_from')}
+                        :
+                    </div>
                     <h4>{post.get('title')}</h4>
                     <ul>
                         <li>
@@ -384,39 +457,65 @@ class PostFull extends React.Component {
             );
         }
 
-        const allowReply = Role.canComment(community, viewer_role);
-        const canReblog = !isReply;
-        const canPromote = false && !post.get('is_paidout') && !isReply;
-        const canPin = post.get('depth') == 0 && Role.atLeast(viewer_role, 'mod');
-        const canMute = username && Role.atLeast(viewer_role, 'mod');
-        const canFlag = username && community && Role.atLeast(viewer_role, 'guest');
-        const canReply = allowReply && post.get('depth') < 255;
-        const canEdit = username === author && !showEdit;
-        const canDelete = username === author && allowDelete(post);
+        if (isMuted) {
+            post_header = (
+                <div className="callout">
+                    <div>
+                        <h4>This user is in your mute list.</h4>
+                        <p>For safety reasons, links on this post will be disabled.</p>
+                    </div>
+                    <ul>
+                        <li>
+                            <a
+                                role="link"
+                                tabIndex={0}
+                                onClick={() => {
+                                    this.setState((prevState) => {
+                                        return { showMutedList: !prevState.showMutedList };
+                                    });
+                                }}
+                            >
+                                Enable links
+                            </a>
+                        </li>
+                    </ul>
+                </div>
+            );
+        }
 
-        const isPinned = post.getIn(['stats', 'is_pinned'], false);
-
-        const isPreViewCount = Date.parse(post.get('created')) < 1480723200000; // check if post was created before view-count tracking began (2016-12-03)
         let contentBody;
 
         if (bShowLoading) {
             contentBody = <LoadingIndicator type="circle-strong" />;
         } else {
+            const noLink = isGray || authorIsBlocked;
+            const noLinkText = tt('g.no_link_text');
+            const noImage = isGray;
+            const noImageText = tt('g.no_image_text');
+
             contentBody = (
                 <MarkdownViewer
                     formId={formId + '-viewer'}
                     text={content_body}
                     large
                     highQualityPost={high_quality_post}
-                    noImage={post.getIn(['stats', 'gray'])}
-                    hideImages={hideImages}
+                    noImage={noImage}
+                    noImageText={noImageText}
+                    hideImages={authorIsBlocked}
+                    noLink={noLink}
+                    noLinkText={noLinkText}
                 />
             );
         }
 
         return (
             <div>
-                <article className="PostFull hentry" itemScope itemType="http://schema.org/Blog">
+                <article
+                    className={classnames('PostFull', 'hentry', { isMuted })}
+                    itemScope
+                    itemType="http://schema.org/Blog"
+                    onClick={this.postClickHandler}
+                >
                     {canFlag && <FlagButton post={post} />}
                     {showEdit ? (
                         renderedEditor
@@ -430,15 +529,15 @@ class PostFull extends React.Component {
                         </span>
                     )}
 
-                    {canPromote &&
-                        username && (
-                            <button
-                                className="Promote__button float-right button hollow tiny"
-                                onClick={this.showPromotePost}
-                            >
-                                {tt('g.promote')}
-                            </button>
-                        )}
+                    {canPromote && username && (
+                        <button
+                            type="button"
+                            className="Promote__button float-right button hollow tiny"
+                            onClick={this.showPromotePost}
+                        >
+                            {tt('g.promote')}
+                        </button>
+                    )}
                     {!isReply && <TagList post={post} />}
                     <div className="PostFull__footer row">
                         <div className="columns medium-12 large-9">
@@ -449,15 +548,21 @@ class PostFull extends React.Component {
                             {canReblog && <Reblog author={author} permlink={permlink} />}
                             <span className="PostFull__reply">
                                 {/* all */}
-                                {canReply && <a onClick={onShowReply}>{tt('g.reply')}</a>} {/* mods */}
+                                {canReply && <a role="link" tabIndex={0} onClick={onShowReply}>{tt('g.reply')}</a>}
+                                {' '}
+                                {/* mods */}
                                 {canPin && (
-                                    <a onClick={() => this.onTogglePin(isPinned)}>
+                                    <a role="link" tabIndex={0} onClick={() => this.onTogglePin(isPinned)}>
                                         {isPinned ? tt('g.unpin') : tt('g.pin')}
                                     </a>
-                                )}{' '}
-                                {canMute && <MuteButton post={post} />} {/* owner */}
-                                {canEdit && <a onClick={onShowEdit}>{tt('g.edit')}</a>}{' '}
-                                {canDelete && <a onClick={onDeletePost}>{tt('g.delete')}</a>}
+                                )}
+                                {' '}
+                                {canMute && <MuteButton post={post} />}
+                                {' '}
+                                {/* owner */}
+                                {canEdit && <a role="link" tabIndex={0} onClick={onShowEdit}>{tt('g.edit')}</a>}
+                                {' '}
+                                {canDelete && <a role="link" tabIndex={0} onClick={onDeletePost}>{tt('g.delete')}</a>}
                             </span>
                             <span className="PostFull__responses">
                                 <Link
@@ -472,6 +577,7 @@ class PostFull extends React.Component {
                             </span>
                             <ShareMenu menu={share_menu} />
                             <button
+                                type="button"
                                 className="explore-post"
                                 title={tt('g.share_this_post')}
                                 onClick={this.showExplorePost}
@@ -485,7 +591,8 @@ class PostFull extends React.Component {
                                     className="button"
                                     to={`/${crossPostCategory}/@${crossPostAuthor}/${crossPostPermlink}`}
                                 >
-                                    Browse to the original post by @{crossPostAuthor}
+                                    Browse to the original post by @
+                                    {crossPostAuthor}
                                 </Link>
                             </div>
                         )}
@@ -501,21 +608,23 @@ class PostFull extends React.Component {
 
 export default connect(
     (state, ownProps) => {
+        const username = state.user.getIn(['current', 'username']);
         const postref = ownProps.post;
         const post = ownProps.cont.get(postref);
-
         const category = post.get('category');
         const community = state.global.getIn(['community', category, 'name']);
+        const muteList = state.global.getIn(['follow', 'getFollowingAsync', username, 'ignore_result'], List());
 
         return {
             post,
             postref,
             community,
-            username: state.user.getIn(['current', 'username']),
+            username,
+            muteList,
             viewer_role: state.global.getIn(['community', community, 'context', 'role'], 'guest'),
         };
     },
-    dispatch => ({
+    (dispatch) => ({
         deletePost: (author, permlink) => {
             dispatch(
                 transactionActions.broadcastOperation({
@@ -567,6 +676,14 @@ export default connect(
                     },
                     successCallback,
                     errorCallback,
+                })
+            );
+        },
+        showExternalLinkWarning: (url) => {
+            dispatch(
+                globalActions.showDialog({
+                    name: 'externalLinkWarning',
+                    params: { url },
                 })
             );
         },

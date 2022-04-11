@@ -1,9 +1,9 @@
-import { isDefaultImageSize, defaultSrcSet, defaultWidth } from 'app/utils/ProxifyUrl';
+/* global $STM_Config */
+import { isDefaultImageSize, defaultSrcSet } from 'app/utils/ProxifyUrl';
 import { getPhishingWarningMessage, getExternalLinkWarningMessage } from 'shared/HtmlReady'; // the only allowable title attributes for div and a tags
 
 import { validateIframeUrl as validateEmbbeddedPlayerIframeUrl } from 'app/components/elements/EmbeddedPlayers';
 
-export const noImageText = '(Image not shown due to low ratings)';
 export const allowedTags = `
     div, iframe, del,
     a, p, b, i, q, br, ul, li, ol, img, h1, h2, h3, h4, h5, h6, hr,
@@ -14,7 +14,17 @@ export const allowedTags = `
     .split(/,\s*/);
 
 // Medium insert plugin uses: div, figure, figcaption, iframe
-export default ({ large = true, highQualityPost = true, noImage = false, sanitizeErrors = [] }) => ({
+export default (
+    {
+        large = true,
+        highQualityPost = true,
+        noImage = false,
+        noImageText = '(Link not shown due to low ratings)',
+        sanitizeErrors = [],
+        noLink = false,
+        noLinkText = '(Image not shown due to low ratings)',
+    }
+) => ({
     allowedTags,
     // figure, figcaption,
 
@@ -39,10 +49,11 @@ export default ({ large = true, highQualityPost = true, noImage = false, sanitiz
 
         // style is subject to attack, filtering more below
         td: ['style'],
+        th: ['style'],
         img: ['src', 'srcset', 'alt', 'class'],
 
         // title is only set in the case of an external link warning
-        a: ['href', 'rel', 'title'],
+        a: ['href', 'rel', 'title', 'class'],
     },
     allowedSchemes: ['http', 'https', 'steem', 'esteem'],
     transformTags: {
@@ -89,9 +100,10 @@ export default ({ large = true, highQualityPost = true, noImage = false, sanitiz
             return { tagName: 'div', text: `(Unsupported ${srcAtty})` };
         },
         img: (tagName, attribs) => {
-            if (noImage) return { tagName: 'div', text: noImageText };
+            if (noImage) return { tagName: 'i', text: noImageText };
             //See https://github.com/punkave/sanitize-html/issues/117
-            let { src, alt } = attribs;
+            let { src } = attribs;
+            const { alt } = attribs;
             if (!/^(https?:)?\/\//i.test(src)) {
                 console.log('Blocked, image tag src does not appear to be a url', tagName, attribs);
                 sanitizeErrors.push('An image in this post did not save properly.');
@@ -100,10 +112,10 @@ export default ({ large = true, highQualityPost = true, noImage = false, sanitiz
 
             // replace http:// with // to force https when needed
             src = src.replace(/^http:\/\//i, '//');
-            let atts = { src };
+            const atts = { src };
             if (alt && alt !== '') atts.alt = alt;
             if (isDefaultImageSize(src)) {
-                atts['srcset'] = defaultSrcSet(src);
+                atts.srcset = defaultSrcSet(src);
             }
             return { tagName, attribs: atts };
         },
@@ -117,9 +129,12 @@ export default ({ large = true, highQualityPost = true, noImage = false, sanitiz
                 'text-center',
                 'text-right',
                 'videoWrapper',
+                'iframeWrapper',
+                'redditWrapper',
+                'tweetWrapper',
                 'phishy',
             ];
-            const validClass = classWhitelist.find(e => attribs.class == e);
+            const validClass = classWhitelist.find((e) => attribs.class == e);
             if (validClass) attys.class = validClass;
             if (validClass === 'phishy' && attribs.title === getPhishingWarningMessage()) attys.title = attribs.title;
             return {
@@ -127,24 +142,47 @@ export default ({ large = true, highQualityPost = true, noImage = false, sanitiz
                 attribs: attys,
             };
         },
+        th: (tagName, attribs) => {
+            const attys = {};
+            const allowedStyles = ['text-align:right', 'text-align:left', 'text-align:center'];
+            if (allowedStyles.indexOf(attribs.style) !== -1) {
+                attys.style = attribs.style;
+            }
+
+            return {
+                tagName,
+                attribs: attys,
+            };
+        },
         td: (tagName, attribs) => {
             const attys = {};
-            if (attribs.style === 'text-align:right') attys.style = 'text-align:right';
+            const allowedStyles = ['text-align:right', 'text-align:left', 'text-align:center'];
+            if (allowedStyles.indexOf(attribs.style) !== -1) {
+                attys.style = attribs.style;
+            }
+
             return {
                 tagName,
                 attribs: attys,
             };
         },
         a: (tagName, attribs) => {
+            if (noLink) {
+                return {
+                    tagName: 'i',
+                    text: noLinkText,
+                };
+            }
             let { href } = attribs;
             if (!href) href = '#';
             href = href.trim();
             const attys = { href };
             // If it's not a (relative or absolute) hive URL...
-            if (!href.match(`^(\/(?!\/)|https:\/\/${$STM_Config.site_domain})`)) {
+            if (!href.match(`^(/(?!/)|https://${$STM_Config.site_domain})`)) {
                 // attys.target = '_blank' // pending iframe impl https://mathiasbynens.github.io/rel-noopener/
                 attys.rel = highQualityPost ? 'noopener' : 'nofollow noopener';
                 attys.title = getExternalLinkWarningMessage();
+                attys.class = 'external_link';
             }
             return {
                 tagName,

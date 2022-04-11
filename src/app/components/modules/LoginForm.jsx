@@ -1,14 +1,14 @@
+/*global $STM_Config*/
 /* eslint react/prop-types: 0 */
 import React, { Component } from 'react';
 import PropTypes from 'prop-types';
-import { Map } from 'immutable';
 import * as transactionActions from 'app/redux/TransactionReducer';
 import * as globalActions from 'app/redux/GlobalReducer';
 import * as userActions from 'app/redux/UserReducer';
 import { validate_account_name } from 'app/utils/ChainValidation';
 import { hasCompatibleKeychain } from 'app/utils/HiveKeychain';
 import runTests from 'app/utils/BrowserTests';
-import shouldComponentUpdate from 'app/utils/shouldComponentUpdate';
+// import shouldComponentUpdate  from 'app/utils/shouldComponentUpdate';
 import reactForm from 'app/utils/ReactForm';
 import { serverApiRecordEvent } from 'app/utils/ServerApiClient';
 import tt from 'counterpart';
@@ -19,14 +19,19 @@ import PdfDownload from 'app/components/elements/PdfDownload';
 import { hiveSignerClient } from 'app/utils/HiveSigner';
 import { getQueryStringParams } from 'app/utils/Links';
 
+import { connect } from 'react-redux';
+
 class LoginForm extends Component {
     static propTypes = {
         // Steemit.
         loginError: PropTypes.string,
         onCancel: PropTypes.func,
+        afterLoginRedirectToWelcome: PropTypes.bool,
     };
 
     static defaultProps = {
+        loginError: '',
+        onCancel: undefined,
         afterLoginRedirectToWelcome: false,
     };
 
@@ -40,12 +45,12 @@ class LoginForm extends Component {
             console.error('CreateAccount - cryptoTestResult: ', cryptoTestResult);
             cryptographyFailure = true;
         }
-        this.state = { cryptographyFailure, isHiveSigner };
-        this.usernameOnChange = e => {
+        this.state = { cryptographyFailure, isHiveSigner, isProcessingHiveAuth: false };
+        this.usernameOnChange = (e) => {
             const value = e.target.value.toLowerCase();
             this.state.username.props.onChange(value);
         };
-        this.onCancel = e => {
+        this.onCancel = (e) => {
             if (e.preventDefault) e.preventDefault();
             const { onCancel, loginBroadcastOperation } = this.props;
             const errorCallback = loginBroadcastOperation && loginBroadcastOperation.get('errorCallback');
@@ -55,7 +60,7 @@ class LoginForm extends Component {
         this.qrReader = () => {
             const { qrReader } = props;
             const { password } = this.state;
-            qrReader(data => {
+            qrReader((data) => {
                 password.props.onChange(data);
             });
         };
@@ -67,27 +72,39 @@ class LoginForm extends Component {
     }
 
     componentDidMount() {
+        // eslint-disable-next-line react/no-string-refs
         if (this.refs.username && !this.refs.username.value) this.refs.username.focus();
+        // eslint-disable-next-line react/no-string-refs
         if (this.refs.username && this.refs.username.value) this.refs.pw.focus();
     }
 
-    shouldComponentUpdate = shouldComponentUpdate(this, 'LoginForm');
+    componentDidUpdate() {
+        const { loginError } = this.props;
+        if (loginError && this.state.isProcessingHiveAuth) {
+            // eslint-disable-next-line react/no-did-update-set-state
+            this.setState({ isProcessingHiveAuth: false });
+        }
+    }
+
+    // shouldComponentUpdate = shouldComponentUpdate(this, 'LoginForm');
 
     initForm(props) {
         reactForm({
             name: 'login',
             instance: this,
-            fields: ['username', 'password', 'saveLogin:checked', 'useKeychain:checked'],
+            fields: ['username', 'password', 'saveLogin:checked', 'useKeychain:checked', 'useHiveAuth:checked'],
             initialValues: props.initialValues,
-            validation: values => ({
+            validation: (values) => ({
                 username: !values.username ? tt('g.required') : validate_account_name(values.username.split('/')[0]),
                 password: values.useKeychain
                     ? null
-                    : !values.password
-                      ? tt('g.required')
-                      : PublicKey.fromString(values.password)
-                        ? tt('loginform_jsx.you_need_a_private_password_or_key')
-                        : null,
+                    : values.useHiveAuth
+                        ? null
+                        : !values.password
+                            ? tt('g.required')
+                            : PublicKey.fromString(values.password)
+                                ? tt('loginform_jsx.you_need_a_private_password_or_key')
+                                : null,
             }),
         });
     }
@@ -99,8 +116,15 @@ class LoginForm extends Component {
     }
 
     useKeychainToggle = () => {
-        const { useKeychain } = this.state;
+        const { useKeychain, useHiveAuth } = this.state;
         useKeychain.props.onChange(!useKeychain.value);
+        useHiveAuth.props.onChange(false);
+    };
+
+    useHiveAuthToggle = () => {
+        const { useHiveAuth, useKeychain } = this.state;
+        useHiveAuth.props.onChange(!useHiveAuth.value);
+        useKeychain.props.onChange(false);
     };
 
     saveLoginToggle = () => {
@@ -129,8 +153,14 @@ class LoginForm extends Component {
                 isHiveSigner: true,
             });
             const params = getQueryStringParams(window.location.search);
-            const { username, access_token, expires_in, state } = params;
-            const { saveLogin, afterLoginRedirectToWelcome, lastPath } = JSON.parse(decodeURI(state));
+            const {
+                username, access_token, expires_in, state
+            } = params;
+            const {
+                saveLogin,
+                afterLoginRedirectToWelcome,
+                lastPath,
+            } = JSON.parse(decodeURI(state));
             const { reallySubmit, loginBroadcastOperation } = this.props;
             const data = {
                 username,
@@ -151,7 +181,10 @@ class LoginForm extends Component {
             return (
                 <div className="row">
                     <div className="column">
-                        <p>{'loading'}...</p>
+                        <p>
+                            loading
+                            ...
+                        </p>
                     </div>
                 </div>
             );
@@ -164,9 +197,14 @@ class LoginForm extends Component {
                             <h4>{tt('loginform_jsx.cryptography_test_failed')}</h4>
                             <p>{tt('loginform_jsx.unable_to_log_you_in')}</p>
                             <p>
-                                {tt('loginform_jsx.the_latest_versions_of')}{' '}
-                                <a href="https://www.google.com/chrome/">Chrome</a> {tt('g.and')}{' '}
-                                <a href="https://www.mozilla.org/en-US/firefox/new/">Firefox</a>{' '}
+                                {tt('loginform_jsx.the_latest_versions_of')}
+                                {' '}
+                                <a href="https://www.google.com/chrome/">Chrome</a>
+                                {' '}
+                                {tt('g.and')}
+                                {' '}
+                                <a href="https://www.mozilla.org/en-US/firefox/new/">Firefox</a>
+                                {' '}
                                 {tt('loginform_jsx.are_well_tested_and_known_to_work_with', { APP_URL })}
                             </p>
                         </div>
@@ -197,9 +235,12 @@ class LoginForm extends Component {
             afterLoginRedirectToWelcome,
             msg,
         } = this.props;
-        const { username, password, useKeychain, saveLogin } = this.state;
+        const {
+            username, password, useKeychain, useHiveAuth, saveLogin
+        } = this.state;
+
         const { valid, handleSubmit } = this.state.login;
-        const submitting = this.state.login.submitting || this.state.isHiveSigner;
+        const submitting = this.state.login.submitting || this.state.isHiveSigner || this.state.isProcessingHiveAuth;
         const { usernameOnChange, onCancel /*qrReader*/ } = this;
         const disabled = submitting || !valid;
         const opType = loginBroadcastOperation ? loginBroadcastOperation.get('type') : null;
@@ -220,14 +261,19 @@ class LoginForm extends Component {
             : tt('loginform_jsx.active_or_owner');
         const submitLabel = showLoginWarning
             ? tt('loginform_jsx.continue_anyway')
-            : loginBroadcastOperation ? tt('g.sign_in') : tt('g.login');
+            : loginBroadcastOperation
+                ? tt('g.sign_in')
+                : tt('g.login');
         let error = password.touched && password.error ? password.error : this.props.loginError;
         if (error === 'owner_login_blocked') {
             error = (
                 <span>
-                    {tt('loginform_jsx.this_password_is_bound_to_your_account_owner_key')}{' '}
+                    {tt('loginform_jsx.this_password_is_bound_to_your_account_owner_key')}
+                    {' '}
                     {tt('loginform_jsx.however_you_can_use_it_to')}
-                    {tt('loginform_jsx.update_your_password')} {tt('loginform_jsx.to_obtain_a_more_secure_set_of_keys')}
+                    {tt('loginform_jsx.update_your_password')}
+                    {' '}
+                    {tt('loginform_jsx.to_obtain_a_more_secure_set_of_keys')}
                 </span>
             );
         } else if (error === 'active_login_blocked') {
@@ -253,10 +299,9 @@ class LoginForm extends Component {
                 );
             }
         }
-        const password_info =
-            !useKeychain.value && checkPasswordChecksum(password.value) === false
-                ? tt('loginform_jsx.password_info')
-                : null;
+        const password_info = !useKeychain.value && !useHiveAuth.value && checkPasswordChecksum(password.value) === false
+            ? tt('loginform_jsx.password_info')
+            : null;
         const titleText = (
             <h3>
                 {tt('loginform_jsx.returning_users')}
@@ -264,27 +309,36 @@ class LoginForm extends Component {
             </h3>
         );
 
-        const signupLink = (
-            <div className="sign-up">
-                <hr />
-                <p>
-                    {tt('loginform_jsx.join_our')} <em>{tt('loginform_jsx.amazing_community')}</em>
-                    {tt('loginform_jsx.to_comment_and_reward_others')}
-                </p>
-                <button type="button" className="button hollow" onClick={this.SignUp}>
-                    {tt('loginform_jsx.sign_up_get_hive')}
-                </button>
-            </div>
-        );
+        /*
+                const signupLink = (
+                    <div className="sign-up">
+                        <hr />
+                        <p>
+                            {tt('loginform_jsx.join_our')} <em>{tt('loginform_jsx.amazing_community')}</em>
+                            {tt('loginform_jsx.to_comment_and_reward_others')}
+                        </p>
+                        <button type="button" className="button hollow" onClick={this.SignUp}>
+                            {tt('loginform_jsx.sign_up_get_hive')}
+                        </button>
+                    </div>
+                );
+         */
 
         const form = (
             <form
                 onSubmit={handleSubmit(({ data }) => {
                     // bind redux-form to react-redux
-                    console.log('Login\tdispatchSubmit');
+                    console.log('Login\tdispatchSubmit', useHiveAuth.value);
+                    this.props.clearError();
+
+                    if (useHiveAuth.value) {
+                        this.setState({ isProcessingHiveAuth: true });
+                    }
+
                     return dispatchSubmit(
                         data,
                         useKeychain.value,
+                        useHiveAuth.value,
                         loginBroadcastOperation,
                         afterLoginRedirectToWelcome
                     );
@@ -307,11 +361,21 @@ class LoginForm extends Component {
                     />
                 </div>
                 {username.touched && username.blur && username.error ? (
-                    <div className="error">{username.error}&nbsp;</div>
+                    <div className="error">
+                        {username.error}
+                        &nbsp;
+                    </div>
                 ) : null}
 
-                {useKeychain.value ? (
-                    <div>{error && <div className="error">{error}&nbsp;</div>}</div>
+                {useKeychain.value || useHiveAuth.value ? (
+                    <div>
+                        {error && (
+                            <div className="error">
+                                {error}
+                                &nbsp;
+                            </div>
+                        )}
+                    </div>
                 ) : (
                     <div>
                         <input
@@ -323,8 +387,18 @@ class LoginForm extends Component {
                             autoComplete="on"
                             disabled={submitting}
                         />
-                        {error && <div className="error">{error}&nbsp;</div>}
-                        {error && password_info && <div className="warning">{password_info}&nbsp;</div>}
+                        {error && (
+                            <div className="error">
+                                {error}
+                                &nbsp;
+                            </div>
+                        )}
+                        {error && password_info && (
+                            <div className="warning">
+                                {password_info}
+                                &nbsp;
+                            </div>
+                        )}
                     </div>
                 )}
                 {loginBroadcastOperation && (
@@ -344,10 +418,30 @@ class LoginForm extends Component {
                                 {...useKeychain.props}
                                 onChange={this.useKeychainToggle}
                                 disabled={submitting}
-                            />&nbsp;{tt('loginform_jsx.use_keychain')}
+                            />
+                            &nbsp;
+                            <img src="/images/hivekeychain.png" alt="Hive Keychain" width="16" />
+                            &nbsp;
+                            {tt('loginform_jsx.use_keychain')}
                         </label>
                     </div>
                 )}
+                <div>
+                    <label className="LoginForm__save-login" htmlFor="useHiveAuth">
+                        <input
+                            id="useHiveAuth"
+                            type="checkbox"
+                            ref="pw"
+                            {...useHiveAuth.props}
+                            onChange={this.useHiveAuthToggle}
+                            disabled={!hasError && submitting}
+                        />
+                        &nbsp;
+                        <img src="/images/hiveauth.png" alt="HiveAuth" width="16" />
+                        &nbsp;
+                        {tt('loginform_jsx.use_hiveauth')}
+                    </label>
+                </div>
                 <div>
                     <label className="LoginForm__save-login" htmlFor="saveLogin">
                         <input
@@ -357,7 +451,9 @@ class LoginForm extends Component {
                             {...saveLogin.props}
                             onChange={this.saveLoginToggle}
                             disabled={submitting}
-                        />&nbsp;{tt('loginform_jsx.keep_me_logged_in')}
+                        />
+                        &nbsp;
+                        {tt('loginform_jsx.keep_me_logged_in')}
                     </label>
                 </div>
                 <div className="login-modal-buttons">
@@ -367,14 +463,26 @@ class LoginForm extends Component {
                     </button>
                     {this.props.onCancel && (
                         <button
-                            type="button float-right"
+                            type="button"
                             disabled={submitting}
-                            className="button hollow"
+                            className="button hollow float-right"
                             onClick={onCancel}
                         >
                             {tt('g.cancel')}
                         </button>
                     )}
+                </div>
+                <div className="hiveauth_info">
+                    <div id="hiveauth-instructions" className="hiveauth_instructions" />
+                    <a
+                        href="#"
+                        id="hiveauth-qr-link"
+                        className="hiveauth_qr"
+                        target="_blank"
+                        rel="noreferrer noopener"
+                    >
+                        <canvas id="hiveauth-qr" />
+                    </a>
                 </div>
                 {/*signupLink*/}
             </form>
@@ -390,7 +498,7 @@ class LoginForm extends Component {
                         username: username.value,
                         password: password.value,
                         saveLogin: saveLogin.value,
-                        loginBroadcastOperation: loginBroadcastOperation,
+                        loginBroadcastOperation,
                     };
                     reallySubmit(data, afterLoginRedirectToWelcome);
                 })}
@@ -415,7 +523,7 @@ class LoginForm extends Component {
                         type="submit"
                         disabled={submitting}
                         className="button"
-                        onClick={e => {
+                        onClick={(e) => {
                             e.preventDefault();
                             console.log('Login\thideWarning');
                             hideWarning();
@@ -428,10 +536,10 @@ class LoginForm extends Component {
         );
 
         const moreLoginMethods = (
-            <div className="row buttons">
+            <div className="row buttons login-alternative-methods">
                 <div className="column">
-                    <a id="btn-hivesigner" className="button" onClick={this.onClickHiveSignerBtn} disabled={submitting}>
-                        <img src="/images/hivesigner.svg" />
+                    <a role="link" id="btn-hivesigner" className="button" onClick={this.onClickHiveSignerBtn} disabled={submitting}>
+                        <img src="/images/hivesigner.svg" alt="Hive Signer" />
                     </a>
                 </div>
             </div>
@@ -465,7 +573,7 @@ if (process.env.BROWSER) {
 
 function urlAccountName() {
     let suggestedAccountName = '';
-    const account_match = window.location.hash.match(/account\=([\w\d\-\.]+)/);
+    const account_match = window.location.hash.match(/account=([\w\d\-.]+)/);
     if (account_match && account_match.length > 1) suggestedAccountName = account_match[1];
     return suggestedAccountName;
 }
@@ -483,11 +591,9 @@ function checkPasswordChecksum(password) {
 
     return PrivateKey.isWif(wif);
 }
-
-import { connect } from 'react-redux';
 export default connect(
     // mapStateToProps
-    state => {
+    (state) => {
         const walletUrl = state.app.get('walletUrl');
         const showLoginWarning = state.user.get('show_login_warning');
         const loginError = state.user.get('login_error');
@@ -495,12 +601,12 @@ export default connect(
         const loginBroadcastOperation = state.user.get('loginBroadcastOperation');
         const initialValues = {
             useKeychain: !!hasCompatibleKeychain(),
+            useHiveAuth: false,
             saveLogin: saveLoginDefault,
         };
 
         // The username input has a value prop, so it should not use initialValues
-        const initialUsername =
-            currentUser && currentUser.has('username') ? currentUser.get('username') : urlAccountName();
+        const initialUsername = currentUser && currentUser.has('username') ? currentUser.get('username') : urlAccountName();
         const loginDefault = state.user.get('loginDefault');
         if (loginDefault) {
             const { username, authType } = loginDefault.toJS();
@@ -513,7 +619,7 @@ export default connect(
             initialValues.username = offchainUser.get('account');
         }
         let msg = '';
-        const msg_match = window.location.hash.match(/msg\=([\w]+)/);
+        const msg_match = window.location.hash.match(/msg=([\w]+)/);
         if (msg_match && msg_match.length > 1) msg = msg_match[1];
         hasError = !!loginError;
         return {
@@ -529,12 +635,15 @@ export default connect(
     },
 
     // mapDispatchToProps
-    dispatch => ({
-        dispatchSubmit: (data, useKeychain, loginBroadcastOperation, afterLoginRedirectToWelcome) => {
+    (dispatch) => ({
+        dispatchSubmit: (data, useKeychain, useHiveAuth, loginBroadcastOperation, afterLoginRedirectToWelcome) => {
+            console.log('HiveAuth', useHiveAuth);
             const { password, saveLogin } = data;
             const username = data.username.trim().toLowerCase();
             if (loginBroadcastOperation) {
-                const { type, operation, successCallback, errorCallback } = loginBroadcastOperation.toJS();
+                const {
+                    type, operation, successCallback, errorCallback
+                } = loginBroadcastOperation.toJS();
                 dispatch(
                     transactionActions.broadcastOperation({
                         type,
@@ -542,6 +651,7 @@ export default connect(
                         username,
                         password,
                         useKeychain,
+                        useHiveAuth,
                         successCallback,
                         errorCallback,
                     })
@@ -551,6 +661,7 @@ export default connect(
                         username,
                         password,
                         useKeychain,
+                        useHiveAuth,
                         saveLogin,
                         afterLoginRedirectToWelcome,
                         operationType: type,
@@ -566,6 +677,7 @@ export default connect(
                         username,
                         password,
                         useKeychain,
+                        useHiveAuth,
                         saveLogin,
                         afterLoginRedirectToWelcome,
                     })
@@ -588,7 +700,7 @@ export default connect(
             const { type } = loginBroadcastOperation ? loginBroadcastOperation.toJS() : {};
 
             serverApiRecordEvent('SignIn', type);
-
+            console.log('really submit');
             dispatch(
                 userActions.usernamePasswordLogin({
                     username,
@@ -608,7 +720,7 @@ export default connect(
         clearError: () => {
             if (hasError) dispatch(userActions.loginError({ error: null }));
         },
-        qrReader: dataCallback => {
+        qrReader: (dataCallback) => {
             dispatch(
                 globalActions.showDialog({
                     name: 'qr_reader',
