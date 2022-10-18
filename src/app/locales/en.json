@@ -118,9 +118,6 @@
         "reputation": "Reputation",
         "reveal_comment": "Reveal Comment",
         "will_be_hidden_due_to_low_rating": "Will be hidden due to low rating",
-        "images_links_disabled_due_to_low_rating": "Due to low rating, images and links from this post will be disabled.",
-        "no_image_text": "(Image not shown due to low ratings)",
-        "no_link_text": "(Link not shown due to low ratings or blacklist)",
         "request": "request",
         "required": "Required",
         "rewards": "Rewards",
@@ -727,16 +724,6 @@
         "ownership_changed_on": "Ownership Changed On ",
         "deadline_for_recovery_is": "Deadline for recovery is",
         "i_understand_dont_show_again": "I understand, don't show me again"
-    },
-    "termsagree_jsx": {
-        "please_review": "Please review our terms to continue",
-        "hi_user": "Hi %(username)s,",
-        "blurb": "Our Terms of Service set the rules and guidelines that you must accept and follow in order to use Hive and our Privacy Policy explains the type of information we collect and what we do with it. Don't worry, we don't sell your data to anyone. We do use it to meet legal requirements and to learn how to make Hive better.",
-        "i_agree_to_hives": "I agree to Hive's",
-        "terms_of_service": "Terms of Service",
-        "privacy_policy": "Privacy Policy",
-        "continue": "Continue",
-        "cancel": "Cancel"
     },
     "confirmtransactionform_jsx": {
         "confirm": "Confirm %(transactionType)s"
