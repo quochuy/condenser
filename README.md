@@ -208,3 +208,163 @@ To report a non-critical issue, please file an issue on this GitHub project.
 If you find a security issue please report details to trusted community members.
 
 We will evaluate the risk and make a patch available before filing the issue.
+
+## Condenser's Oauth Server
+
+We implemented a simple Oauth 2.0 server for authorizing Hive users in
+our forked [Rocket
+Chat](https://github.com/openhive-network/Rocket.Chat). This Oauth
+server is disabled by default. To enable it, set environment variable
+`SDC_OAUTH_SERVER_ENABLE` to `yes`, when starting Condenser. Server
+authorizes users logged in via passing username and password or logged
+in via hivesigner. Only these login methods are available at login page,
+when we are in Oauth flow. When user is already logged in via other
+method, e.g. hiveauth or keychain, Condenser displays a page telling
+that user should logout and try again.
+
+### Test login to Rocket Chat via Condenser's Oauth Server on local development host
+
+Run our forked [Rocket
+Chat](https://github.com/openhive-network/Rocket.Chat) instance on
+http://localhost:3000. Do this in branch from
+[PR1](https://github.com/openhive-network/Rocket.Chat/pull/1). Setup a
+new Oauth client using page http://localhost:3000/admin/settings/OAuth. You
+can see how my client is configured below:
+```bash
+syncad@dev-66:~/src/condenser$ curl -H "X-Auth-Token: ${ROCKET_CHAT_LOCAL_TOKEN}" -H "X-User-Id: ${ROCKET_CHAT_LOCAL_USER_ID}" http://localhost:3000/api/v1/settings.oauth
+{
+  "services": [
+    {
+      "_id": "8JFqgmogbfbiFKtcA",
+      "service": "hiveblog",
+      "accessTokenParam": "access_token",
+      "authorizePath": "/oauth/authorize",
+      "avatarField": "picture",
+      "buttonColor": "#1d74f5",
+      "buttonLabelColor": "#FFFFFF",
+      "buttonLabelText": "Login with Hiveblog",
+      "channelsAdmin": "rocket.cat",
+      "channelsMap": "{\n\t\"rocket-admin\": \"admin\",\n\t\"tech-support\": \"support\"\n}",
+      "clientId": "openhive_chat",
+      "custom": true,
+      "emailField": "",
+      "groupsClaim": "groups",
+      "identityPath": "/oauth/userinfo",
+      "identityTokenSentVia": "default",
+      "keyField": "username",
+      "loginStyle": "redirect",
+      "mapChannels": false,
+      "mergeRoles": false,
+      "mergeUsers": true,
+      "nameField": "",
+      "rolesClaim": "roles",
+      "rolesToSync": "",
+      "scope": "openid profile",
+      "serverURL": "http://localhost:8080",
+      "showButton": true,
+      "tokenPath": "/oauth/token",
+      "tokenSentVia": "header",
+      "usernameField": "username"
+    }
+  ],
+  "success": true
+(syncad) syncad@dev-66:~/src/condenser$
+```
+
+Set environment variables for Oauth Server in another terminal:
+```bash
+export SDC_OPENHIVE_CHAT_API_URI="http://localhost:3000" ;
+export SDC_OPENHIVE_CHAT_URI="http://localhost:3000" ;
+export SDC_OAUTH_SERVER_ENABLE="yes" ;
+export SDC_OAUTH_SERVER_CLIENTS="`cat config/oauth-server-clients-development.json`" ;
+```
+Start Condenser in the same terminal:
+```bash
+yarn start
+```
+
+#### Login to Rocket Chat via Condenser's Oauth Server on production host
+
+Do something similar as in section above, but edit file
+`config/oauth-server-clients-development.json` according to your needs.
+It's very important to set hard to guess secret for Oauth client in
+Condenser. Set the same secret in Rocket Chat Oauth client's config.
+
+## Integration with Rocket Chat via iframe
+
+Create following environment variable:
+```bash
+export CREATE_TOKENS_FOR_USERS="true" ;
+```
+Start Rocket Chat.
+
+Activate the Iframe Integration in Rocket Chat instance – follow [guide
+"Part I: Activate the Iframe
+Integration"](https://developer.rocket.chat/rocket.chat/iframe-integration/adding-a-rocket.chat-chat-room-to-your-web-app#part-i-activate-the-iframe-integration).
+On development machine set `http://localhost:8080/chat/parking` for
+"Iframe URL", and `http://localhost:8080/chat/sso` for "API URL". Go to
+Administration > Settings > General > Iframe Integration and check
+"Enable Send" and "Enable Receive".
+
+Create Personal Access Token for an admin account in Rocket Chat
+(http://localhost:3000/account/tokens) for use in step below. Hit
+"Ignore Two Factor Authentication" upon creation.
+
+**TODO** We should give the lowest possible privileges to that token.
+Maybe create a new, custom role in Rocket Chat.
+
+Create following environment variables:
+```bash
+export SDC_OPENHIVE_CHAT_API_URI="http://localhost:3000" ;
+export SDC_OPENHIVE_CHAT_URI="http://localhost:3000" ;
+export SDC_OPENHIVE_CHAT_IFRAME_INTEGRATION_ENABLE="yes" ;
+export SDC_OPENHIVE_CHAT_IFRAME_VISIBLE="yes" ;
+export SDC_OPENHIVE_CHAT_IFRAME_CREATE_USERS="no" ;
+export SDC_OPENHIVE_CHAT_ADMIN_USER_ID="<your-admin-user-id>" ;
+export SDC_OPENHIVE_CHAT_ADMIN_USER_TOKEN="<your-admin-user-token>" ;
+```
+Variable `SDC_OPENHIVE_CHAT_IFRAME_INTEGRATION_ENABLE` enables or
+disables iframe integration. Variable `SDC_OPENHIVE_CHAT_IFRAME_VISIBLE`
+shows or hides chat button and iframe (hidden iframe still operates in
+background).
+
+Start Condenser.
+
+
+## Logger
+
+We implemented `Logger` in `src/app/utils/Logger.js` file, for logging
+to console or nowhere (suppress logging), used as a replacement for
+standard console messaging. Use it this way:
+```javascript
+import { logger } from './Logger';
+logger.info('my info');
+logger.error('my error');
+```
+Then you should see message in console in development environment,
+but not in production environment. This behavior depends on
+following environment variables (showing default values):
+```bash
+export SDC_LOGGER_OUTPUT="noop"
+export SDC_LOGGER_LOG_LEVEL="all"
+export SDC_LOGGER_ADMINS=""
+```
+
+Setting `SDC_LOGGER_OUTPUT="console"` enables logging to console.
+
+You can set `SDC_LOGGER_LOG_LEVEL` to following log levels"
+```
+off
+fatal
+error
+warn
+info
+debug
+trace
+all
+```
+
+When user is logged in and he is listed in `SDC_LOGGER_ADMINS` (should
+be string with Hive usernames delimited with space), the aplication
+allows him to see all Logger messages on all log levels, regardless of
+anything else, so also on production.

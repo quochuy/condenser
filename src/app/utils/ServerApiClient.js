@@ -1,4 +1,16 @@
 /* global $STM_csrf */
+/* global $STM_Config */
+
+import { logger } from './Logger';
+import { inIframe } from './Helpers';
+
+/**
+ * @typedef ExternalUser
+ * @type {object}
+ * @property {'hiveauth' | 'hivesigner' | 'keychain'} system
+ * @property {string} hivesignerToken
+ */
+
 const axios = require('axios').default;
 
 const requestHeaders = {
@@ -11,21 +23,69 @@ const requestBase = {
     headers: requestHeaders,
 };
 
-export async function serverApiLogin(account, signatures) {
+/**
+ *
+ * @param {string} account
+ * @param {Object} signatures
+ * @param {{} | ExternalUser} externalUser
+ * @returns
+ */
+export async function serverApiLogin(account, signatures = {}, externalUser = {}) {
+    const defaultExternalUser = {
+        system: '', // '' | 'hivesigner'
+        hivesignerToken: '',
+    };
+    const requestExternalUser = { ...defaultExternalUser, ...externalUser};
     if (!process.env.BROWSER || window.$STM_ServerBusy) return undefined;
 
-    const response = await axios.post(
-        '/api/v1/login_account',
-        { account, signatures, _csrf: $STM_csrf },
-        { headers: requestHeaders },
-    );
+    let result;
+    try {
+        const response = await axios.post(
+            '/api/v1/login_account',
+            {
+                account,
+                signatures,
+                externalUser: requestExternalUser,
+                // _csrf: $STM_csrf
+            },
+            {
+                headers: requestHeaders,
+                timeout: 1000 * 30,
+            },
+        );
+        result = response.data;
+        if (result.chatAuthToken && inIframe()) {
+            logger.log('Posting message to parent window', 'login-with-token', result.chatAuthToken);
+            window.parent.postMessage(
+                {
+                    event: 'login-with-token',
+                    loginToken: `${result.chatAuthToken}`
+                },
+                $STM_Config.openhive_chat_uri
+            );
+        }
+    } catch (error) {
+        logger.error('Error in serverApiLogin', error);
+        return Promise.reject(error);
+    }
 
-    return response;
+    return result;
 }
 
 export function serverApiLogout() {
     if (!process.env.BROWSER || window.$STM_ServerBusy) return;
     const request = { ...requestBase, body: JSON.stringify({ _csrf: $STM_csrf }) };
+
+    if (inIframe()) {
+        logger.log('Posting message to parent window', 'logout');
+        window.parent.postMessage(
+            {
+                externalCommand: 'logout',
+            },
+            `${$STM_Config.openhive_chat_uri}`
+        );
+    }
+
     // eslint-disable-next-line consistent-return
     return fetch('/api/v1/logout_account', request);
 }

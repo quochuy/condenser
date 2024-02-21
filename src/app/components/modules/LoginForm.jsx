@@ -2,6 +2,7 @@
 /* eslint react/prop-types: 0 */
 import React, { Component } from 'react';
 import PropTypes from 'prop-types';
+import axios from 'axios';
 import * as transactionActions from 'app/redux/TransactionReducer';
 import * as globalActions from 'app/redux/GlobalReducer';
 import * as userActions from 'app/redux/UserReducer';
@@ -45,7 +46,16 @@ class LoginForm extends Component {
             console.error('CreateAccount - cryptoTestResult: ', cryptoTestResult);
             cryptographyFailure = true;
         }
-        this.state = { cryptographyFailure, isHiveSigner, isProcessingHiveAuth: false };
+        const oauthFlow = null;
+        this.state = {
+            cryptographyFailure,
+            isHiveSigner,
+            isProcessingHiveAuth: false,
+            oauthFlow,
+            oauthFlowLoading: true,
+            oauthFlowError: false,
+            showKeychainLoginOption: false,
+        };
         this.usernameOnChange = (e) => {
             const value = e.target.value.toLowerCase();
             this.state.username.props.onChange(value);
@@ -64,15 +74,20 @@ class LoginForm extends Component {
                 password.props.onChange(data);
             });
         };
+        this.checkKeychainSupport = this.checkKeychainSupport.bind(this);
         this.initForm(props);
-        this.loginWithHiveSigner();
     }
 
-    componentDidMount() {
+    async componentDidMount() {
+        window.addEventListener('load', this.checkKeychainSupport);
+        this.loginWithHiveSigner();
         // eslint-disable-next-line react/no-string-refs
         if (this.refs.username && !this.refs.username.value) this.refs.username.focus();
         // eslint-disable-next-line react/no-string-refs
         if (this.refs.username && this.refs.username.value) this.refs.pw.focus();
+
+        // This is asynchronous!
+        await this.registerOauthRequest();
     }
 
     componentDidUpdate() {
@@ -83,7 +98,18 @@ class LoginForm extends Component {
         }
     }
 
+    componentWillUnmount() {
+        this.unRegisterOauthRequest();
+        window.removeEventListener('load', this.checkKeychainSupport);
+    }
+
     // shouldComponentUpdate = shouldComponentUpdate(this, 'LoginForm');
+
+    checkKeychainSupport() {
+        this.setState(
+            { showKeychainLoginOption: hasCompatibleKeychain() }
+            );
+    }
 
     initForm(props) {
         reactForm({
@@ -143,6 +169,69 @@ class LoginForm extends Component {
         });
     };
 
+
+    async registerOauthRequest() {
+        const params = new URLSearchParams(window.location.search);
+
+        if (!$STM_Config.oauth_server_enable
+                || !params.has('login_challenge')
+                ) {
+            this.setState({
+                oauthFlowLoading: false,
+                oauthFlowError: false,
+            });
+            return;
+        }
+
+        const headers = {
+            Accept: 'application/json',
+        };
+        const requestParams = {
+            login_challenge: params.get('login_challenge')
+        };
+
+        let oauthFlow;
+        try {
+            oauthFlow = (
+                await axios.get(
+                    '/oauth/login', {headers, params: requestParams}
+                    )
+                ).data;
+        } catch (error) {
+            this.setState({
+                oauthFlowLoading: false,
+                oauthFlowError: true,
+            });
+            return;
+        }
+
+        try {
+            sessionStorage.setItem(
+                'oauth',
+                (new URLSearchParams(requestParams)).toString()
+                );
+            this.setState({
+                oauthFlow,
+                oauthFlowLoading: false,
+                oauthFlowError: false,
+            });
+        } catch (error) {
+            this.setState({
+                oauthFlowLoading: false,
+                oauthFlowError: true,
+            });
+            // Do nothing – sessionStorage is unavailable, probably.
+        }
+    }
+
+    unRegisterOauthRequest() {
+        try {
+            sessionStorage.removeItem('oauth');
+        } catch (error) {
+            // Do nothing – sessionStorage is unavailable, probably.
+        }
+    }
+
     loginWithHiveSigner = () => {
         const path = window.location.pathname;
         if (path === '/login/hivesigner') {
@@ -182,6 +271,15 @@ class LoginForm extends Component {
                             loading
                             ...
                         </p>
+                    </div>
+                </div>
+            );
+        }
+        if (this.state.isHiveSigner) {
+            return (
+                <div className="row">
+                    <div className="column">
+                        <p>{tt('g.loading')}</p>
                     </div>
                 </div>
             );
@@ -233,7 +331,15 @@ class LoginForm extends Component {
             msg,
         } = this.props;
         const {
-            username, password, useKeychain, useHiveAuth, saveLogin
+            username,
+            password,
+            useKeychain,
+            useHiveAuth,
+            saveLogin,
+            oauthFlow,
+            oauthFlowLoading,
+            oauthFlowError,
+            showKeychainLoginOption,
         } = this.state;
 
         const { valid, handleSubmit } = this.state.login;
@@ -296,6 +402,56 @@ class LoginForm extends Component {
                 );
             }
         }
+
+        if (oauthFlowLoading) {
+            message = (
+                <div className="callout primary">
+                    {tt('loginform_jsx.oauth_loading_message')}
+                </div>
+            );
+        }
+
+        if (oauthFlowError) {
+            message = (
+                <div className="callout alert">
+                    {tt('loginform_jsx.oauth_error_message')}
+                </div>
+            );
+        }
+
+        if (oauthFlow) {
+            message = (
+                <div className="callout primary">
+
+                    <div className="text-align-center">
+                        {`${tt('loginform_jsx.oauth_info')} `}
+                    </div>
+
+                    {oauthFlow.clientName ? (
+                        <div className="text-align-center">
+                            {oauthFlow.clientUri ? (
+                                <a href={oauthFlow.clientUri}>
+                                    {oauthFlow.clientName}
+                                </a>
+                            ) : (
+                                <>{oauthFlow.clientName}</>
+                            )}
+                        </div>
+                    ) : null}
+
+                    {oauthFlow.logoUri && (
+                        <div className="oauth-client-logo">
+                            <img
+                                src={oauthFlow.logoUri}
+                                alt="Client Application Logo"
+                            />
+                        </div>
+                    )}
+
+                </div>
+            );
+        }
+
         const password_info = !useKeychain.value && !useHiveAuth.value && checkPasswordChecksum(password.value) === false
             ? tt('loginform_jsx.password_info')
             : null;
@@ -405,7 +561,7 @@ class LoginForm extends Component {
                         </div>
                     </div>
                 )}
-                {hasCompatibleKeychain() && (
+                { (showKeychainLoginOption || hasCompatibleKeychain()) && (
                     <div>
                         <label className="LoginForm__save-login" htmlFor="useKeychain">
                             <input
@@ -547,15 +703,23 @@ class LoginForm extends Component {
                 <div className="row">
                     <div className="column">
                         {message}
-                        {showLoginWarning ? loginWarningTitleText : titleText}
-                        {showLoginWarning ? loginWarningForm : form}
+                        {!oauthFlowLoading && !oauthFlowError && (
+                            <div>
+                                {showLoginWarning ? loginWarningTitleText : titleText}
+                                {showLoginWarning ? loginWarningForm : form}
+                            </div>
+                        )}
                     </div>
                 </div>
-                <div className="divider">
-                    <span>{tt('loginform_jsx.more_login_methods')}</span>
-                </div>
-                <br />
-                {moreLoginMethods}
+                {!oauthFlowLoading && !oauthFlowError && (
+                    <div>
+                        <div className="divider">
+                            <span>{tt('loginform_jsx.more_login_methods')}</span>
+                        </div>
+                        <br />
+                        {moreLoginMethods}
+                    </div>
+                )}
             </div>
         );
     }
@@ -597,7 +761,7 @@ export default connect(
         const currentUser = state.user.get('current');
         const loginBroadcastOperation = state.user.get('loginBroadcastOperation');
         const initialValues = {
-            useKeychain: !!hasCompatibleKeychain(),
+            useKeychain: hasCompatibleKeychain(),
             useHiveAuth: false,
             saveLogin: saveLoginDefault,
         };

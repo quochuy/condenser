@@ -17,7 +17,7 @@ import secureRandom from 'secure-random';
 import koaLocale from 'koa-locale';
 import { routeRegex } from 'app/ResolveRoute';
 import userIllegalContent from 'app/utils/userIllegalContent';
-import session from './hive-crypto-session';
+import hiveCryptoSession from './hive-crypto-session';
 import { getSupportedLocales } from './utils/misc';
 import { specialPosts } from './utils/SpecialPosts';
 import usePostJson from './json/post_json';
@@ -28,12 +28,15 @@ import prod_logger from './prod_logger';
 import hardwareStats from './hardwarestats';
 import StatsLoggerClient from './utils/StatsLoggerClient';
 import requestTime from './requesttimings';
+import oauthServer from './oauth-server';
+import useRocketChat from './rocket-chat';
 
 if (cluster.isMaster) console.log('application server starting, please wait.');
 
 // import uploadImage from 'server/upload-image' //medium-editor
 
 const app = new Koa();
+app.proxy = true; // allows to trust the headers that the load-balancer adds to each request
 app.name = 'Hive app';
 const env = process.env.NODE_ENV || 'development';
 // cache of a thousand days
@@ -78,22 +81,43 @@ app.use(requestTime(statsLoggerClient));
 
 app.keys = [config.get('session_key')];
 const crypto_key = config.get('server_session_secret');
-session(app, {
+const hiveCryptoSessionOptions = {
     maxAge: 1000 * 3600 * 24 * 60,
     crypto_key,
     key: config.get('session_cookie_key'),
-});
+};
+hiveCryptoSession(app, hiveCryptoSessionOptions);
 
 app.use(koaBody());
 
-app.use(new csrf({
+// Setup CSRF protection, but allow some exceptions.
+const csrfProtect = new csrf({
     invalidTokenMessage: 'Invalid CSRF token',
     invalidTokenStatusCode: 403,
     excludedMethods: ['GET', 'HEAD', 'OPTIONS'],
     disableQuery: true,
-}));
+});
+const csrfIgnoreUrlList = ['/oauth/token', '/chat/sso'];
+app.use(async (ctx, next) => {
+    if (csrfIgnoreUrlList.includes(ctx.req.url)) {
+        await next();
+    } else if (/\/api\/v1\/.+$/.test(ctx.req.url)) {
+        await next();
+    } else {
+        await csrfProtect(ctx, next);
+    }
+});
 
 useGeneralApi(app);
+if (config.get('oauth_server') && (config.get('oauth_server')).enable === 'yes') {
+    oauthServer(app);
+}
+if (config.get('openhive_chat_iframe_integration_enable') === 'yes') {
+        useRocketChat(app);
+}
+useRedirects(app);
+useUserJson(app);
+usePostJson(app);
 
 koaLocale(app);
 
@@ -106,6 +130,7 @@ function convertEntriesToArrays(obj) {
 
 // some redirects and health status
 app.use(async (ctx, next) => {
+
     if (ctx.method === 'GET' && ctx.url === '/.well-known/healthcheck.json') {
         ctx.status = 200;
         ctx.body = {
@@ -268,10 +293,6 @@ if (env !== 'test') {
         }
     });
 }
-
-useRedirects(app);
-useUserJson(app);
-usePostJson(app);
 
 // Logging
 if (env === 'production') {

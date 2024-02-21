@@ -257,6 +257,7 @@
             "checkbox": "I understand"
         },
         "rcLevel": "Resource Credits (RC) level: %(rc_percent)s%%.",
+        "isPunkVerified": "This user owns associated 'Punk On Hive' NFT",
         "rcFullIn": "Full in %(duration)s"
     },
     "navigation": {
@@ -278,7 +279,7 @@
         "learn_more": "Learn more",
         "welcome": "Welcome",
         "faq": "FAQ",
-        "chat": "Hive Chat",
+        "chat": "OpenHive Chat",
         "app_center": "Hive Dapps",
         "business_center": "Businesses Accepting Hive",
         "api_docs": "Developer Portal",
@@ -613,7 +614,10 @@
         "sign_transfer": "Sign to complete transfer",
         "use_keychain": "Use Hive Keychain extension",
         "use_hiveauth": "Use HiveAuth",
-        "more_login_methods": "more login methods"
+        "more_login_methods": "more login methods",
+        "oauth_info": "Please login to authorize application",
+        "oauth_loading_message": "Loading data in Oauth Flow",
+        "oauth_error_message": "Error in Oauth Flow"
     },
     "chainvalidation_js": {
         "account_name_should_not_be_empty": "Account name should not be empty.",
@@ -834,5 +838,9 @@
         "the_link_you_clicked_is_external": "The link you've clicked on will lead you to the following website:",
         "we_just_want_to_verify_to_continue": "We are just verifying with you that you want to continue.",
         "open_link": "Open link"
+    },
+    "rocket_chat_widget_jsx": {
+        "tooltip": "Chat",
+        "close_text": "Close"
     }
 }
