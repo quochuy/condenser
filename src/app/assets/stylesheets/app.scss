@@ -1,6 +1,6 @@
 
 @import "./foundation-settings";
-@import "~foundation-sites/scss/foundation";
+@import "./foundation/scss/foundation";
 
 @include foundation-everything(true);
 
