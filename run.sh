@@ -3,15 +3,15 @@
 function start {
     case "$1" in
         "proxy")
-            docker-compose -f docker-compose.proxy.yml up --detach
+            docker-compose -f docker-compose.proxy.yml up -d
         ;;
 
         "prod")
-            docker-compose -f docker-compose.prod.yml up --detach
+            docker-compose -f docker-compose.prod.yml up -d
         ;;
 
         "stg")
-            docker-compose -f docker-compose.staging.yml up --detach
+            docker-compose -f docker-compose.staging.yml up -d
         ;;
 
         "dev")
@@ -75,15 +75,15 @@ function logs {
 function build {
     case "$1" in
         "dev")
-            docker-compose -f docker-compose.dev.yml up --force-recreate --build --remove-orphans --detach
+            docker-compose -f docker-compose.dev.yml up --force-recreate --build --remove-orphans -d
         ;;
 
         "prod")
-            docker-compose -f docker-compose.prod.yml up --force-recreate --build --remove-orphans --detach
+            docker-compose -f docker-compose.prod.yml up --force-recreate --build --remove-orphans -d
         ;;
 
         "stg")
-            docker-compose -f docker-compose.staging.yml up --force-recreate --build --remove-orphans --detach
+            docker-compose -f docker-compose.staging.yml up --force-recreate --build --remove-orphans -d
         ;;
 
         "*")
