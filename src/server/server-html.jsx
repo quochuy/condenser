@@ -135,17 +135,14 @@ export default function ServerHTML({
                 <script async src="https://www.tiktok.com/embed.js" charSet="UTF-8" />
                 <script async src="https://www.instagram.com/embed.js" charSet="UTF-8" />
                 <script async src="https://embed.redditmedia.com/widgets/platform.js" charSet="UTF-8" />
-                <script async defer data-website-id="9279f1c1-0fd7-46cc-b010-cca31f4406ce" src="https://stats.hivean.com/umami.js" />
                 <title>{page_title}</title>
             </head>
             <body>
-                {
-                    <div
-                        id="content"
+                <div
+                    id="content"
                         // eslint-disable-next-line react/no-danger
-                        dangerouslySetInnerHTML={{ __html: body }}
+                    dangerouslySetInnerHTML={{ __html: body }}
                     />
-                }
                 {assets.script.map((href) => (
                     <script key={href} src={href} />
                 ))}

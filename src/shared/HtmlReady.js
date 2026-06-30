@@ -1,4 +1,4 @@
-import xmldom from 'xmldom';
+import xmldom from '@xmldom/xmldom';
 import tt from 'counterpart';
 import hljs from 'highlight.js/lib/common';
 import linksRe, { any as linksAny } from 'app/utils/Links';
@@ -65,7 +65,6 @@ const XMLSerializer = new xmldom.XMLSerializer();
  *    - gracefully handle protocols like ftp, mailto
  */
 
-
 /** Split the HTML on top-level elements. This allows react to compare separately, preventing excessive re-rendering.
  * Used in MarkdownViewer.jsx
  */
@@ -79,8 +78,10 @@ const XMLSerializer = new xmldom.XMLSerializer();
     If hideImages and mutate is set to true all images will be replaced
     by <pre> elements containing just the image url.
 */
-export default function (html, { mutate = true, hideImages = false, lightbox = false } = {}) {
-    const state = { mutate };
+export default function (html, {
+    mutate = true, hideImages = false, lightbox = false, proxyAuthToken,
+} = {}) {
+    const state = { mutate, proxyAuthToken };
     state.hashtags = new Set();
     state.usertags = new Set();
     state.htmltags = new Set();
@@ -97,7 +98,10 @@ export default function (html, { mutate = true, hideImages = false, lightbox = f
                     const pre = doc.createElement('pre');
                     pre.setAttribute('class', 'image-url-only');
                     pre.appendChild(doc.createTextNode(image.getAttribute('src')));
-                    image.parentNode.replaceChild(pre, image);
+
+                    const imageParent = image.parentNode;
+                    imageParent.appendChild(pre);
+                    imageParent.removeChild(image);
                 }
             } else {
                 proxifyImages(doc, state);
@@ -126,6 +130,7 @@ function traverse(node, state, depth = 0) {
         else if (tag === 'iframe') iframe(state, child);
         else if (tag === 'a') link(state, child);
         else if (child.nodeName === '#text') linkifyNode(child, state);
+        else if (tag === 'p') handleDir(state, child);
 
         traverse(child, state, depth + 1);
     });
@@ -138,7 +143,9 @@ function traverseForCodeHighlight(node, depth = 0) {
         if (tag === 'code' && child.textContent.match(/\n/)) {
             const highlightedContent = hljs.highlightAuto(child.textContent).value;
 
-            child.parentNode.replaceChild(DOMParser.parseFromString(`<code>${highlightedContent}</code>`), child);
+            const parentNode = child.parentNode;
+            parentNode.appendChild(DOMParser.parseFromString(`<code>${highlightedContent}</code>`));
+            parentNode.removeChild(child);
         }
 
         traverseForCodeHighlight(child, depth + 1);
@@ -147,7 +154,7 @@ function traverseForCodeHighlight(node, depth = 0) {
 
 export function highlightCodes(html) {
     if (html.match(/<code>.*?<\/code>/s)) {
-        const doc = DOMParser.parseFromString(html, 'text/html');
+        const doc = DOMParser.parseFromString(html.startsWith('<html>') ? html : `<html>${html}</html>`, 'text/html');
         traverseForCodeHighlight(doc);
         return {
             html: doc ? XMLSerializer.serializeToString(doc) : '',
@@ -173,14 +180,16 @@ function link(state, child) {
             if (
                 (url.indexOf('#') !== 0 // Allow in-page links
                     && child.textContent.match(/(www\.)?hive\.blog/i)
-                    && !url.match(/https?:\/\/(.*@)?(www\.)?hive\.blog/i))
+                    && !url.match(/(hive|https)?:\/\/(.*@)?(www\.)?hive\.blog/i))
                 || Phishing.looksPhishy(url)
             ) {
                 const phishyDiv = child.ownerDocument.createElement('div');
                 phishyDiv.textContent = `${child.textContent} / ${url}`;
                 phishyDiv.setAttribute('title', getPhishingWarningMessage());
                 phishyDiv.setAttribute('class', 'phishy');
-                child.parentNode.replaceChild(phishyDiv, child);
+                const parentNode = child.parentNode;
+                parentNode.appendChild(phishyDiv);
+                parentNode.removeChild(child);
             }
         }
     }
@@ -221,13 +230,14 @@ function iframe(state, child) {
 
     let aspectRatioPercent = 100;
     if (width && height) {
-      aspectRatioPercent = (height.value / width.value) * 100;
+        aspectRatioPercent = (height.value / width.value) * 100;
     }
 
-    child.parentNode.replaceChild(DOMParser.parseFromString(
-    `<div class="iframeWrapper">${html}</div>`
-    ), child);
-    const styleAttr = document.createAttribute("style");
+    child.parentNode.replaceChild(
+        DOMParser.parseFromString(`<div class="iframeWrapper">${html}</div>`, 'text/xml').documentElement,
+        child
+    );
+    const styleAttr = document.createAttribute('style');
     styleAttr.value = `position: relative; width: 100%; height: 0; padding-bottom: ${aspectRatioPercent}%;`;
     child.attributes.setNamedItem(styleAttr);
 }
@@ -251,24 +261,26 @@ function img(state, child) {
 
 function proxifyImages(doc, state) {
     if (!doc) return;
+    const token = state.proxyAuthToken;
 
     Array.from(doc.getElementsByTagName('img')).forEach((node) => {
         const url = node.getAttribute('src');
         const alt = node.getAttribute('alt');
 
         if (!linksRe.local.test(url)) {
-            const proxifiedImageUrl = proxifyImageUrl(url, true);
+            const proxifiedImageUrl = proxifyImageUrl(url, true, token);
 
             if (state.lightbox && process.env.BROWSER) {
-                node.parentNode.replaceChild(
-                    DOMParser.parseFromString(`<a href="${getDoubleSize(proxifyImageUrl(url, true))}">
-                        <img
-                            src="${proxifiedImageUrl}"
-                            alt="${alt}"
-                        />
-                    </a>`),
-                    node
+                const parentNode = node.parentNode;
+                parentNode.appendChild(
+                    DOMParser.parseFromString(`<a href="${getDoubleSize(proxifyImageUrl(url, true, token))}">
+                    <img
+                        src="${proxifiedImageUrl}"
+                        alt="${alt}"
+                    />
+                </a>`)
                 );
+                parentNode.removeChild(node);
             } else {
                 node.setAttribute('src', proxifiedImageUrl);
             }
@@ -279,21 +291,30 @@ function proxifyImages(doc, state) {
 function linkifyNode(child, state) {
     try {
         const tag = child.parentNode.tagName ? child.parentNode.tagName.toLowerCase() : child.parentNode.tagName;
-        if (tag === 'code') return;
-        if (tag === 'a') return;
+        if (tag === 'code' || tag === 'a') return undefined;
 
         const { mutate } = state;
-        if (!child.data) return;
+        if (!child.data) return undefined;
 
         child = EmbeddedPlayerEmbedNode(child, state.links, state.images);
 
         const data = XMLSerializer.serializeToString(child);
-        const content = linkify(data, state.mutate, state.hashtags, state.usertags, state.images, state.links);
+        const content = linkify(data, mutate, state.hashtags, state.usertags, state.images, state.links);
+
         if (mutate && content !== data) {
-            const newChild = DOMParser.parseFromString(`<span>${content}</span>`);
-            child.parentNode.replaceChild(newChild, child);
-            // eslint-disable-next-line consistent-return
-            return newChild;
+            const doc = DOMParser.parseFromString(`<span>${content}</span>`, 'text/html');
+            const wrapper = doc.documentElement; // This is the <span>
+
+            const fragment = child.ownerDocument.createDocumentFragment();
+            for (let i = 0; i < wrapper.childNodes.length; i += 1) {
+                fragment.appendChild(wrapper.childNodes[i].cloneNode(true));
+            }
+
+            const parentNode = child.parentNode;
+            parentNode.insertBefore(fragment, child);
+            parentNode.removeChild(child);
+
+            return fragment;
         }
     } catch (error) {
         console.error('linkify_error', error);
@@ -324,7 +345,7 @@ function linkify(content, mutate, hashtags, usertags, images, links) {
 
             const preceedings = (preceeding1 || '') + (preceeding2 || ''); // include the preceeding matches if they exist
 
-            if (!mutate) return `${preceedings}${user}`;
+            if (!mutate) return match;
 
             return valid ? `${preceedings}<a href="/@${userLower}">@${user}</a>` : `${preceedings}@${user}`;
         }
@@ -346,4 +367,10 @@ function linkify(content, mutate, hashtags, usertags, images, links) {
         return `<a href="${ln}">${ln}</a>`;
     });
     return content;
+}
+
+function handleDir(state, child) {
+    if (state.mutate) {
+        child.setAttribute('dir', 'auto');
+    }
 }
