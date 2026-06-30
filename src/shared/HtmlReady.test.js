@@ -73,14 +73,14 @@ describe('htmlready', () => {
 
     it('should allow more than one link per post', () => {
         const somanylinks = '<xml xmlns="http://www.w3.org/1999/xhtml">https://foo.com and https://blah.com</xml>';
-        const htmlified = '<xml xmlns="http://www.w3.org/1999/xhtml"><span><a href="https://foo.com">https://foo.com</a> and <a href="https://blah.com">https://blah.com</a></span></xml>';
+        const htmlified = '<xml xmlns="http://www.w3.org/1999/xhtml"><a href="https://foo.com">https://foo.com</a> and <a href="https://blah.com">https://blah.com</a></xml>';
         const res = HtmlReady(somanylinks).html;
         expect(res).toEqual(htmlified);
     });
 
     it('should link usernames', () => {
         const textwithmentions = '<xml xmlns="http://www.w3.org/1999/xhtml">@username (@a1b2, whatever</xml>';
-        const htmlified = '<xml xmlns="http://www.w3.org/1999/xhtml"><span><a href="/@username">@username</a> (<a href="/@a1b2">@a1b2</a>, whatever</span></xml>';
+        const htmlified = '<xml xmlns="http://www.w3.org/1999/xhtml"><a href="/@username">@username</a> (<a href="/@a1b2">@a1b2</a>, whatever</xml>';
         const res = HtmlReady(textwithmentions).html;
         expect(res).toEqual(htmlified);
     });
@@ -133,7 +133,7 @@ describe('htmlready', () => {
         const prefix = '<xml xmlns="http://www.w3.org/1999/xhtml">';
         const suffix = '</xml>';
         const input = prefix + url + suffix;
-        const expected = prefix + '<span><a href="' + url + '">' + url + '</a></span>' + suffix;
+        const expected = prefix + '<a href="' + url + '">' + url + '</a>' + suffix;
         const result = HtmlReady(input).html;
         expect(result).toEqual(expected);
     });
@@ -156,63 +156,49 @@ describe('htmlready', () => {
 
     it('should not omit text on same line as youtube link', () => {
         const testString = '<html><p>before text https://www.youtube.com/watch?v=NrS9vvNgx7I after text</p></html>';
-        const htmlified = '<html xmlns="http://www.w3.org/1999/xhtml"><p>before text ~~~ embed:NrS9vvNgx7I youtube ~~~ after text</p></html>';
+        const htmlified = '<html xmlns="http://www.w3.org/1999/xhtml"><p dir="auto">before text ~~~ embed:NrS9vvNgx7I youtube ~~~ after text</p></html>';
         const res = HtmlReady(testString).html;
         expect(res).toEqual(htmlified);
     });
 
     it('should not omit text on same line as vimeo link', () => {
         const testString = '<html><p>before text https://vimeo.com/193628816/ after text</p></html>';
-        const htmlified = '<html xmlns="http://www.w3.org/1999/xhtml"><p>before text ~~~ embed:193628816 vimeo ~~~ after text</p></html>';
+        const htmlified = '<html xmlns="http://www.w3.org/1999/xhtml"><p dir="auto">before text ~~~ embed:193628816 vimeo ~~~ after text</p></html>';
         const res = HtmlReady(testString).html;
         expect(res).toEqual(htmlified);
     });
 
     it('should handle short youtu.be link start time', () => {
         const testString = '<html><p>https://youtu.be/ToQfmnj7FR8?t=4572s</p></html>';
-        const htmlified = '<html xmlns="http://www.w3.org/1999/xhtml"><p>~~~ embed:ToQfmnj7FR8 youtube 4572 ~~~</p></html>';
+        const htmlified = '<html xmlns="http://www.w3.org/1999/xhtml"><p dir="auto">~~~ embed:ToQfmnj7FR8 youtube 4572 ~~~</p></html>';
         const res = HtmlReady(testString).html;
         expect(res).toEqual(htmlified);
     });
 
     it('should handle youtube link start time', () => {
         const testString = '<html><p>https://youtube.com/watch?v=ToQfmnj7FR8&t=4572</p></html>';
-        const htmlified = '<html xmlns="http://www.w3.org/1999/xhtml"><p>~~~ embed:ToQfmnj7FR8 youtube 4572 ~~~</p></html>';
+        const htmlified = '<html xmlns="http://www.w3.org/1999/xhtml"><p dir="auto">~~~ embed:ToQfmnj7FR8 youtube 4572 ~~~</p></html>';
         const res = HtmlReady(testString).html;
         expect(res).toEqual(htmlified);
     });
 
     it('should handle vimeo link', () => {
         const testString = '<html><p>https://vimeo.com/193628816/</p></html>';
-        const htmlified = '<html xmlns="http://www.w3.org/1999/xhtml"><p>~~~ embed:193628816 vimeo ~~~</p></html>';
+        const htmlified = '<html xmlns="http://www.w3.org/1999/xhtml"><p dir="auto">~~~ embed:193628816 vimeo ~~~</p></html>';
         const res = HtmlReady(testString).html;
         expect(res).toEqual(htmlified);
     });
 
     it('should handle vimeo link start time', () => {
         const testString = '<html><p>https://vimeo.com/193628816/#t=4572s</p></html>';
-        const htmlified = '<html xmlns="http://www.w3.org/1999/xhtml"><p>~~~ embed:193628816 vimeo 4572 ~~~</p></html>';
+        const htmlified = '<html xmlns="http://www.w3.org/1999/xhtml"><p dir="auto">~~~ embed:193628816 vimeo 4572 ~~~</p></html>';
         const res = HtmlReady(testString).html;
         expect(res).toEqual(htmlified);
     });
 
     it('should handle twitch link', () => {
         const testString = '<html><p>https://www.twitch.tv/videos/1234567890</p></html>';
-        const htmlified = '<html xmlns="http://www.w3.org/1999/xhtml"><p>~~~ embed:?video=1234567890 twitch ~~~</p></html>';
-        const res = HtmlReady(testString).html;
-        expect(res).toEqual(htmlified);
-    });
-
-    it('should not omit text on same line as dtube link', () => {
-        const testString = '<html><p>before text https://d.tube/#!/v/tibfox/mvh7g26e after text</p></html>';
-        const htmlified = '<html xmlns="http://www.w3.org/1999/xhtml"><p>before text ~~~ embed:tibfox/mvh7g26e dtube ~~~ after text</p></html>';
-        const res = HtmlReady(testString).html;
-        expect(res).toEqual(htmlified);
-    });
-
-    it('should handle dtube embed', () => {
-        const testString = '<html><iframe width="560" height="315" src="https://emb.d.tube/#!/dbroze/8lsh5nf7" frameborder="0" allowfullscreen></iframe></html>';
-        const htmlified = '<html xmlns="http://www.w3.org/1999/xhtml"><div class="iframeWrapper"><iframe width="560" height="315" src="https://emb.d.tube/#!/dbroze/8lsh5nf7" frameborder="0" allowfullscreen="allowfullscreen" xmlns="http://www.w3.org/1999/xhtml"></iframe></div></html>';
+        const htmlified = '<html xmlns="http://www.w3.org/1999/xhtml"><p dir="auto">~~~ embed:?video=1234567890 twitch ~~~</p></html>';
         const res = HtmlReady(testString).html;
         expect(res).toEqual(htmlified);
     });

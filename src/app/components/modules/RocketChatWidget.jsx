@@ -34,9 +34,8 @@ export function chatLogin(data, iframeRef) {
         try {
             if (data && data.chatAuthToken) {
                 const message = {
-                    event: 'login-with-token',
-                    loginToken: data.chatAuthToken,
-                    loginType: data.loginType || 'login',
+                    externalCommand: 'login-with-token',
+                    token: data.chatAuthToken,
                 };
                 logger.log('chatLogin posting message', message, data);
                 iframeRef.current.contentWindow.postMessage(
@@ -149,7 +148,7 @@ function RocketChatWidget({
             setBadgeContent(event.data.data || 0);
         }
 
-        if (event.data.eventName === 'ready') {
+        if (event.data.eventName === 'ready' || event.data.eventName === 'startup') {
             logger.log('Chat application is ready');
             setIsIframeLoaded(true);
         }
@@ -193,6 +192,7 @@ function RocketChatWidget({
                 setLoggedIn(true);
                 if (isIframeLoaded) {
                     chatLogin({chatAuthToken, loginType}, iframeRef);
+                    setDisabled(false);
                 }
             } else if (!chatAuthToken) {
                 if (isIframeLoaded) {
