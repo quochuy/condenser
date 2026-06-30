@@ -9,8 +9,8 @@ services:
         environment:
             VIRTUAL_HOST: hivean.com
             VIRTUAL_PORT: 8080
-            SDC_CLIENT_STEEMD_URL: https://anyx.io
-            SDC_SERVER_STEEMD_URL: https://anyx.io
+            SDC_CLIENT_STEEMD_URL: https://api.openhive.network
+            SDC_SERVER_STEEMD_URL: https://api.openhive.network
             SDC_DISABLE_SIGNUPS: 1
             SDC_SITE_DOMAIN: hivean.com
             SDC_IMAGE_PROXY_PREFIX: https://images.hive.blog/
