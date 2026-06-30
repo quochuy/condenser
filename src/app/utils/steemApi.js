@@ -2,9 +2,29 @@
 /* global $STM_Config */
 import { api } from '@hiveio/hive-js';
 import Big from 'big.js';
+import NodeCache from 'node-cache';
 import { ifHive } from 'app/utils/Community';
 import stateCleaner from 'app/redux/stateCleaner';
 import { fetchCrossPosts, augmentContentWithCrossPost } from 'app/utils/CrossPosts';
+
+const ssrCache = new NodeCache();
+const inFlight = new Map();
+
+async function cachedFetch(key, ttlSeconds, fetcher) {
+    const cached = ssrCache.get(key);
+    if (cached !== undefined) return cached;
+    if (inFlight.has(key)) return inFlight.get(key);
+    const promise = fetcher().then((val) => {
+        ssrCache.set(key, val, ttlSeconds);
+        inFlight.delete(key);
+        return val;
+    }).catch((err) => {
+        inFlight.delete(key);
+        throw err;
+    });
+    inFlight.set(key, promise);
+    return promise;
+}
 
 export async function callBridge(method, params) {
     // [JES] Hivemind throws an exception if you call for my/[trending/payouts/new/etc] with a null observer
@@ -101,7 +121,6 @@ export async function getStateAsync(url, observer, ssr = false) {
         page, tag, sort, key
     } = parsePath(url);
 
-    console.log('GSA', url, observer, ssr);
     const state = {
         accounts: {},
         community: {},
@@ -153,10 +172,8 @@ export async function getStateAsync(url, observer, ssr = false) {
     }
 
     if (ssr) {
-        // append `topics` key
-        state.topics = await callBridge('get_trending_topics', {
-            limit: 12,
-        });
+        // append `topics` key — cached for 5 minutes, changes rarely
+        state.topics = await cachedFetch('trending_topics', 300, () => callBridge('get_trending_topics', { limit: 12 }));
     }
 
     return stateCleaner(state);

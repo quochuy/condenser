@@ -24,7 +24,27 @@ import extractMeta from 'app/utils/ExtractMeta';
 import Translator from 'app/Translator';
 import { routeRegex } from 'app/ResolveRoute';
 import ScrollBehavior from 'scroll-behavior';
+import NodeCache from 'node-cache';
 import { callBridge, getStateAsync } from 'app/utils/steemApi';
+
+const ssrCache = new NodeCache();
+const inFlight = new Map();
+
+async function cachedFetch(key, ttlSeconds, fetcher) {
+    const cached = ssrCache.get(key);
+    if (cached !== undefined) return cached;
+    if (inFlight.has(key)) return inFlight.get(key);
+    const promise = fetcher().then((val) => {
+        ssrCache.set(key, val, ttlSeconds);
+        inFlight.delete(key);
+        return val;
+    }).catch((err) => {
+        inFlight.delete(key);
+        throw err;
+    });
+    inFlight.set(key, promise);
+    return promise;
+}
 
 let get_state_perf,
     get_content_perf = false;
@@ -428,17 +448,22 @@ async function apiFetchState(url) {
     onchain = await getStateAsync(url, null, true);
 
     try {
-        const history = await api.getFeedHistoryAsync();
-        const feed = history.price_history;
-        const last = feed[feed.length - 1];
-        onchain.feed_price = last;
+        // feed price updates every few minutes — cache for 60s
+        onchain.feed_price = await cachedFetch('feed_price', 60, async () => {
+            const history = await api.getFeedHistoryAsync();
+            const feed = history.price_history;
+            return feed[feed.length - 1];
+        });
     } catch (error) {
         console.error('Error fetching feed price:', error);
     }
 
     try {
-        const dgpo = await api.getDynamicGlobalPropertiesAsync();
-        onchain.props = { hbd_print_rate: dgpo.hbd_print_rate };
+        // hbd_print_rate changes slowly — cache for 30s
+        onchain.props = await cachedFetch('dgpo_props', 30, async () => {
+            const dgpo = await api.getDynamicGlobalPropertiesAsync();
+            return { hbd_print_rate: dgpo.hbd_print_rate };
+        });
     } catch (error) {
         console.error('Error fetching dgpo:', error);
     }
